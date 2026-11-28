@@ -299,19 +299,19 @@ function renderActions(){
       startPickTimer(s, "gift");
     } else if (k === "quake"){
       const opts = quakeOptions(s, p); board.setSelectable(new Set(opts));
-      tell("Earthquake. Tap a glowing rival city to wipe it out. It goes back to the market.");
+      tell(("Earthquake. Tap a glowing rival city to wipe it out. It goes back to the market. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", "City to wipe out");
       opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${LEVEL_NAMES[st.l]}`; sl.appendChild(o); });
       box.appendChild(sl); box.appendChild(btn("Wipe out", () => dispatch({t:"quake", tile:+sl.value}))); startPickTimer(s, "quake");
     } else if (k === "demolish"){
       const opts = demolishOptions(s, p); board.setSelectable(new Set(opts));
-      tell("Demolition. Tap a glowing rival city to knock its building down one level.");
+      tell(("Demolition. Tap a glowing rival city to knock its building down one level. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", "Building to knock down");
       opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${LEVEL_NAMES[st.l]}`; sl.appendChild(o); });
       box.appendChild(sl); box.appendChild(btn("Knock down", () => dispatch({t:"demolish", tile:+sl.value}))); startPickTimer(s, "demolish");
     } else if (k === "freebuild" || k === "forcebuy"){
       const free = k === "freebuild", opts = free ? freeBuildOptions(s, p) : forceSaleOptions(s, p); board.setSelectable(new Set(opts));
-      tell(free ? "Free build. Pick one of your cities to grow by one level." : "Force sale. Pick a rival city to buy at its normal value.");
+      tell(free ? "Free build. Pick one of your cities to grow by one level." : ("Force sale. Pick a rival city to buy at its normal value. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", free ? "City to build in" : "City to buy");
       opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j;
         o.textContent = free ? `${TILES[j].name} · ${LEVEL_NAMES[st.l + 1]}` : `${TILES[j].name} · ${byId(s, st.o).name} · ${money(tileValue(j, st))}`; sl.appendChild(o); });

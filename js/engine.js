@@ -235,15 +235,21 @@ function shielded(s, p, what){ if (!p || !p.shield) return false; p.shield--; sa
 /* Cities p can grow by one level for free (first lap rule applies) */
 function freeBuildOptions(s, p){ const cap = buildCap(p); return owned(s, p.id).filter(i => TILES[i].type === "city" && s.own[i].l < 5 && s.own[i].l + 1 <= cap); }
 /* Rival cities p can force-buy at their normal value. Hotels and beaches are safe. */
-function forceSaleOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return st.o !== p.id && o && !o.bankrupt && (TILES[i].type === "city" && st.l < 5) && tileValue(i, st) <= p.cash; }); }
+/* A player with a Shield is off limits: rivals can't pick their cities for Force sale, Demolition or Earthquake.
+   safe(s, o) is true for such a player. (Their Shield stays for the next rent or setback.) */
+const safe = (s, o) => !!(o && o.shield > 0);
+function forceSaleOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return st.o !== p.id && o && !o.bankrupt && !safe(s, o) && (TILES[i].type === "city" && st.l < 5) && tileValue(i, st) <= p.cash; }); }
 /* Rival cities with at least House 1 that the Demolition card can knock down one level. Hotels count too. */
-function demolishOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && st.l >= 2; }); }
+function demolishOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && st.l >= 2; }); }
 /* Chance cards that make you pick a city. They can't be skipped: if time runs out, a random city is picked. */
 /* Cities p can give away with the Gift a city card (any of their cities, Hotels too), and the rivals who can receive one */
+/* "Riya's cities are safe behind a Shield." when shielded rivals own cities (for the log and the pick hint), else "" */
+function shieldNote(s, p){ const who = s.players.filter(o => o.id !== p.id && !o.bankrupt && safe(s, o) && owned(s, o.id).some(i => TILES[i].type === "city")).map(o => o.name);
+  return who.length ? `${who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who[who.length - 1] : who[0]}'s cities are safe behind a Shield.` : ""; }
 function giftOptions(s, p){ return owned(s, p.id).filter(i => TILES[i].type === "city"); }
 function giftTargets(s, p){ return s.players.filter(o => o.id !== p.id && !o.bankrupt); }
 /* Rival cities the Earthquake card can wipe out: any rival city that isn't a Hotel (beaches are safe) */
-function quakeOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && st.l < 5; }); }
+function quakeOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && st.l < 5; }); }
 /* The Grand Expo is a carnival of its own, so it can only go to a city of yours that doesn't already host a festival */
 function expoOptions(s, p){ return owned(s, p.id).filter(i => TILES[i].type === "city" && !(s.festivals || []).includes(i)); }
 const CHANCE_PICKS = {freebuild:freeBuildOptions, forcebuy:forceSaleOptions, demolish:demolishOptions, gift:giftOptions, quake:quakeOptions};
@@ -282,7 +288,7 @@ function drawCard(s, p){
     }
     case "quake":   // the drawer picks a rival city to wipe out (see the "quake" action)
       if (quakeOptions(s, p).length){ s.phase = "act"; s.pending = {k:"quake"}; return; }
-      say(s, "The ground shook, but no rival city could fall."); return finish(s);
+      say(s, shieldNote(s, p) || "The ground shook, but no rival city could fall."); return finish(s);
     case "blackout": {
       const hit = Object.keys(s.own).map(Number).filter(i => TILES[i].type === "city" && !(s.blackouts && s.blackouts[i]));
       if (!hit.length){ say(s, "The power grid held. No city went dark."); return finish(s); }
@@ -299,7 +305,7 @@ function drawCard(s, p){
     }
     case "forcesale":
       if (forceSaleOptions(s, p).length){ s.phase = "act"; s.pending = {k:"forcebuy"}; return; }
-      say(s, `${p.name} has no rival city to force-buy right now.`); return finish(s);
+      say(s, shieldNote(s, p) || `${p.name} has no rival city to force-buy right now.`); return finish(s);
     case "jet": jumpTo(s, p, 24, true); return resolve(s, p);
     case "gift":
       if (!giftOptions(s, p).length || !giftTargets(s, p).length){ say(s, `${p.name} has no city to give away.`); return finish(s); }
@@ -307,7 +313,7 @@ function drawCard(s, p){
       s.phase = "act"; s.pending = {k:"gift"}; return;
     case "demolish":
       if (demolishOptions(s, p).length){ s.phase = "act"; s.pending = {k:"demolish"}; return; }
-      say(s, `${p.name} has no rival building to knock down.`); return finish(s);
+      say(s, shieldNote(s, p) || `${p.name} has no rival building to knock down.`); return finish(s);
   }
   return finish(s);
 }
@@ -438,7 +444,7 @@ function act(s0, a){
     }
     case "quake": {   // Earthquake: the city is destroyed and goes back to the market, buildings and all
       if (s.phase !== "act" || !s.pending || s.pending.k !== "quake") return E("Nothing to shake.");
-      if (!quakeOptions(s, p).includes(a.tile)) return E("Pick a rival city that isn't a Hotel.");
+      if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!quakeOptions(s, p).includes(a.tile)) return E("Pick a rival city that isn't a Hotel.");
       const st = s.own[a.tile], owner = byId(s, st.o);
       if (!shielded(s, owner, `earthquake in ${TILES[a.tile].name}`)){ delete s.own[a.tile]; if (s.expo === a.tile) s.expo = null;
         say(s, `An earthquake wiped out ${owner.name}'s ${TILES[a.tile].name}. The land is up for sale again.`); }
@@ -446,7 +452,7 @@ function act(s0, a){
     }
     case "demolish": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "demolish") return E("Nothing to knock down.");
-      if (!demolishOptions(s, p).includes(a.tile)) return E("Pick a rival city with a building.");
+      if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!demolishOptions(s, p).includes(a.tile)) return E("Pick a rival city with a building.");
       const st = s.own[a.tile], owner = byId(s, st.o), was = LEVEL_NAMES[st.l];
       if (!shielded(s, owner, `demolition in ${TILES[a.tile].name}`)){ st.l--; say(s, `${p.name} knocked down ${owner.name}'s ${was} in ${TILES[a.tile].name}. It is now ${LEVEL_NAMES[st.l]}.`); }
       finish(s); break;
@@ -460,7 +466,7 @@ function act(s0, a){
     }
     case "forcebuy": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "forcebuy") return E("Nothing to buy.");
-      if (!forceSaleOptions(s, p).includes(a.tile)) return E("You can't buy that city.");
+      if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!forceSaleOptions(s, p).includes(a.tile)) return E("You can't buy that city.");
       const st = s.own[a.tile], owner = byId(s, st.o), c = tileValue(a.tile, st);
       p.cash -= c; owner.cash += c; st.o = p.id; txn(s, p.id, owner.id, c); say(s, `${p.name} forced ${owner.name} to sell ${TILES[a.tile].name} for ${money(c)}.`);
       checkWin(s); if (s.status === "over") break; finish(s); break;

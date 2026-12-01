@@ -28,7 +28,7 @@ function setState(s, opts){
     app.lastTx = seq;
   }
   if (s.status === "playing" && s.rollId === 0 && (!prev || prev.status !== "playing" || (opts && opts.reset))){ board.celebrate(s.festivals);
-    if (Date.now() - (s.moveAt || 0) < 15000) showFirstCard(s); }   // a game that just started (not one reloaded later): show who goes first
+    if (Date.now() - (s.moveAt || 0) < 15000){ if (celebrationOf(s)) showPartyCard(s); else showFirstCard(s); } }   // a game that just started (not one reloaded later): show who goes first
   if (prev && !(opts && opts.reset) && s.expo != null && s.expo !== prev.expo) board.celebrate([s.expo], "GRAND EXPO!");   // the Expo's own flags go up   // a new game begins: festival flags pop up
   if (s.status === "playing" || s.status === "over"){
     if (prev && s.rollId !== app.lastRoll && app.lastRoll !== -1){ sfx("dice"); const d1 = $("d1"), d2 = $("d2"); d1.classList.remove("roll"); d2.classList.remove("roll"); void d1.offsetWidth; d1.classList.add("roll"); d2.classList.add("roll"); }
@@ -55,7 +55,24 @@ let cardT = null;
 const CARD_SHOW_MS = 4200, CARD_AFTER_MS = 350;   // how long the card stays, and the pause after the character lands
 /* True while a Chance card is waiting to show or is on screen. The next move waits for it. */
 let cardOpen = false;
-const cardBusy = () => cardOpen || bannerOpen || firstOpen || landingBusy() || Date.now() < poorUI.until || alertQ.length > 0;   // and the "not enough money" band
+const cardBusy = () => cardOpen || bannerOpen || partyOpen || firstOpen || landingBusy() || Date.now() < poorUI.until || alertQ.length > 0;   // and the "not enough money" band
+/* ---------- Festival greeting ----------
+   A game that celebrates a festival opens with a card: the festival's picture, its greeting and the host cities. It stays
+   PARTY_CARD_MS (or until tapped), then the FIRST MOVE card follows. The first roll waits for both. */
+const PARTY_CARD_MS = 5200; let partyOpen = false, partyT = null;
+function showPartyCard(s){
+  const party = celebrationOf(s), el = $("partyCard"), W = innerWidth <= 640 ? 230 : 290; if (!party) return showFirstCard(s);
+  /* the festival's first color that is dark enough for white text */
+  const light = c => { const v = parseInt(c.slice(1), 16); return (.299*(v >> 16) + .587*((v >> 8) & 255) + .114*(v & 255))/255; };
+  $("pcCard").style.setProperty("--pc", party.colors.find(c => light(c) < .58) || party.colors[0]);
+  const pic = $("pcPic"); pic.innerHTML = ""; pic.appendChild(celebrationArt(party, W, Math.round(W*.62)));
+  $("pcTitle").textContent = party.greeting; $("pcText").textContent = `${regionCities(party.region)} host the celebrations. They cost more and earn more rent.`;
+  partyOpen = true; el.hidden = false; el.classList.remove("show", "leaving"); void el.offsetWidth; el.classList.add("show"); sfx("festival");
+  const close = () => { if (!partyOpen || el.classList.contains("leaving")) return; clearTimeout(partyT); el.classList.add("leaving");
+    setTimeout(() => { el.hidden = true; el.classList.remove("show", "leaving"); partyOpen = false;
+      if (app.s && app.s.status === "playing" && app.s.rollId === 0 && celebrationOf(app.s)) showFirstCard(app.s); else { render(); scheduleBot(); } }, 320); };   // not if they left meanwhile
+  el.onclick = close; clearTimeout(partyT); partyT = setTimeout(close, PARTY_CARD_MS);
+}
 /* ---------- Who goes first ----------
    When a game starts, a card in the starting player's color pops up with their character and name, with stars and
    confetti around it. It stays FIRST_CARD_MS (or until tapped) and the first roll waits for it. */
@@ -174,8 +191,10 @@ function renderPlayers(){
     }
     d.appendChild(info);
     /* the panel and the icons of what they hold: under the panel, or above it for the two bottom panels */
-    const slot = document.createElement("div"); slot.className = "cp-slot " + corner; slot.append(d, heldRow(p.id)); box.appendChild(slot);
+    const slot = document.createElement("div"); slot.className = "cp-slot " + corner; const row = heldRow(p.id); slot.append(d, row); box.appendChild(slot);
+    if (idx === throwerIdx()) row.appendChild(reactBtn); else if (reactBtn.parentNode === row) reactBtn.remove();
   });
+  if (reactFrom >= 0 && reactFrom !== throwerIdx()) closeReact();   // offline, it's someone else's turn now
   fitCash();
 }
 /* ---------- What each player holds ----------
@@ -212,10 +231,10 @@ setInterval(() => { const s = app.s; if (!s || !s.players) return; const v = s.p
   document.querySelectorAll("#players .cp-cash").forEach((e, i) => { if (v[i] != null) e.textContent = v[i]; }); fitCash(); }, 100);
 /* ---------- Tomato throw ----------
    Tap another player's picture in their corner panel: a tomato flies from your picture in an arc and splats on theirs.
-   Just for fun, no effect on the game. Online, throws go through a small side doc (fx/CODE) so everyone sees them
+   Just for fun, no effect on the game. Online, throws go through a small side doc (sendFx, watchFx) so everyone sees them
    without touching the game state. TOMATO_COOLDOWN_MS stops spamming. */
 const TOMATO_FLY_MS = 700, SPLAT_MS = 2800, TOMATO_COOLDOWN_MS = 1500;
-let lastThrow = 0, fxSeen = 0, fxUnsub = null;
+let lastThrow = 0, fxUnsub = null, fxRun = 0;
 /* who is throwing from this screen: online, me; offline, the player whose turn it is (or the first person if a bot is playing) */
 function throwerIdx(){ const s = app.s; if (!s || s.status !== "playing") return -1;
   /* Everyone can throw and be hit, bankrupt players included: going broke doesn't take away the fun */
@@ -226,7 +245,7 @@ function canThrowAt(idx){ const me = throwerIdx(), t = app.s.players[idx]; retur
 function throwTomato(toIdx){
   const from = throwerIdx(); if (from < 0 || from === toIdx || Date.now() - lastThrow < TOMATO_COOLDOWN_MS) return; lastThrow = Date.now();
   playTomato(from, toIdx);
-  if (app.mode === "online" && app.db && app.code){ fxSeen = lastThrow; app.db.doc("fx/" + app.code).set({at:lastThrow, from:app.s.players[from].id, to:app.s.players[toIdx].id}).catch(() => {}); }
+  sendFx({from:app.s.players[from].id, to:app.s.players[toIdx].id});
 }
 function avatarBox(idx){ const el = document.querySelectorAll("#players .cp")[idx]; const a = el && el.querySelector(".cp-av"); return a ? a.getBoundingClientRect() : null; }
 const TOMATO_SVG = `<svg viewBox="0 0 40 40"><ellipse cx="20" cy="23" rx="16" ry="14.5" fill="#e0301e"/><ellipse cx="14" cy="18" rx="5" ry="3.4" fill="#ff7a5c" opacity=".8"/>
@@ -251,14 +270,82 @@ function splatOn(idx){
   Object.assign(s.style, {left:(b.left + b.width/2 - size/2) + "px", top:(b.top + b.height/2 - size/2) + "px", width:size + "px", height:size + "px"});
   $("fxLayer").appendChild(s); setTimeout(() => s.classList.add("gone"), SPLAT_MS); setTimeout(() => s.remove(), SPLAT_MS + 500);
 }
-/* online: watch the room's fx doc and play throws from the other players */
-function watchFx(code){
-  if (fxUnsub){ fxUnsub(); fxUnsub = null; } if (!code || !app.db) return; fxSeen = Date.now();
-  try{ fxUnsub = app.db.doc("fx/" + code).onSnapshot(snap => {
-    if (!snap.exists) return; const f = snap.data(); if (!f || !(f.at > fxSeen) || Date.now() - f.at > 5000) return; fxSeen = f.at;
-    if (f.from === app.me) return; const s = app.s; if (!s) return;
-    const a = s.players.findIndex(p => p.id === f.from), b = s.players.findIndex(p => p.id === f.to); if (a >= 0 && b >= 0) playTomato(a, b);
-  }, () => { fxUnsub = null; setTimeout(() => { if (app.code === code && !fxUnsub) watchFx(code); }, 15000); }); }catch(e){}   // refused or dropped: try again in 15 s
+/* ---------- Just-for-fun effects online ----------
+   Tomato throws {from, to} and reactions {from, say} share one small doc per room (fx/CODE). Each has its own random id,
+   and a new id means a new effect. Nothing here compares times, because clocks differ between devices. */
+const fxId = f => f ? f.id || f.at : null;
+function sendFx(o){
+  if (app.mode !== "online" || !app.db || !app.code) return;
+  app.db.doc("fx/" + app.code).set(Object.assign({id:Math.random().toString(36).slice(2) + Date.now().toString(36), at:Date.now()}, o)).catch(() => {});
+}
+/* Plays the effects the other players send. Whatever is already in the doc when you arrive is old, so it is skipped. */
+async function watchFx(code){
+  if (fxUnsub){ fxUnsub(); fxUnsub = null; } const run = ++fxRun; if (!code || !app.db) return;
+  const doc = app.db.doc("fx/" + code); let last, known = false;
+  try{ const snap = await doc.get(); last = snap.exists ? fxId(snap.data()) : null; known = true; }catch(e){}   // couldn't look: the first one to arrive counts as old
+  if (run !== fxRun || app.code !== code) return;   // left the room meanwhile
+  const retry = () => { if (run !== fxRun) return; fxUnsub = null; setTimeout(() => { if (run === fxRun && app.code === code) watchFx(code); }, 15000); };   // refused or dropped: try again in 15 s
+  try{ fxUnsub = doc.onSnapshot(snap => {
+    const f = snap.exists ? snap.data() : null, id = fxId(f); if (!known){ known = true; last = id; return; }
+    if (!f || id === last) return; last = id;
+    const s = app.s; if (f.from === app.me || !s || s.status !== "playing") return;
+    const a = s.players.findIndex(p => p.id === f.from), b = s.players.findIndex(p => p.id === f.to); if (a < 0) return;
+    if (f.say) showReaction(a, f.say); else if (b >= 0) playTomato(a, b);
+  }, retry); }catch(e){ retry(); }
+}
+/* ---------- Quick reactions ----------
+   The smiley button next to your panel (offline: the panel of whoever can throw tomatoes) opens a small picker with the
+   emojis and messages in REACTIONS (config.js). The one you tap pops up in a speech bubble by your picture for
+   REACT_SHOW_MS, and everyone in the room sees it. REACT_COOLDOWN_MS stops spamming. */
+const REACT_SHOW_MS = 3200, REACT_COOLDOWN_MS = 1500;
+const reactBtn = document.createElement("button"), reactPop = $("reactPop");
+let reactFrom = -1, lastReact = -1e9;   // who the open picker speaks for (-1: closed)
+reactBtn.type = "button"; reactBtn.className = "held react-btn"; reactBtn.title = "Send a reaction";
+reactBtn.setAttribute("aria-label", "Send a reaction"); reactBtn.setAttribute("aria-haspopup", "dialog"); reactBtn.setAttribute("aria-expanded", "false");
+reactBtn.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="#ffd23f" stroke="#c98a12" stroke-width="1.6"/><circle cx="14.5" cy="16.5" r="2.4" fill="#3a2a1c"/><circle cx="25.5" cy="16.5" r="2.4" fill="#3a2a1c"/><path d="M12 23q8 9.500 16 0z" fill="#3a2a1c"/></svg>`;
+reactBtn.onclick = () => reactFrom >= 0 ? closeReact() : openReact();
+[["rp-emojis", REACTIONS.emojis], ["rp-msgs", REACTIONS.messages]].forEach(([cls, list]) => { const row = document.createElement("div"); row.className = cls;
+  list.forEach(say => { const b = document.createElement("button"); b.type = "button"; b.textContent = say; b.onclick = () => react(say); row.appendChild(b); }); reactPop.appendChild(row); });
+function openReact(){
+  const from = throwerIdx(); if (from < 0 || performance.now() - lastReact < REACT_COOLDOWN_MS) return;
+  reactFrom = from; reactPop.style.setProperty("--pc", app.s.players[from].color); reactPop.hidden = false; reactBtn.setAttribute("aria-expanded", "true");
+  /* under the button, or above it for the two bottom panels, and always on the screen */
+  const r = reactBtn.getBoundingClientRect(), w = reactPop.offsetWidth, h = reactPop.offsetHeight, up = r.top > innerHeight/2;
+  reactPop.style.left = Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width/2 - w/2)) + "px";
+  reactPop.style.top = Math.max(10, Math.min(innerHeight - h - 10, up ? r.top - h - 8 : r.bottom + 8)) + "px";
+  reactPop.querySelector("button").focus({preventScroll:true});
+}
+function closeReact(refocus){ if (reactFrom < 0) return; reactFrom = -1; reactPop.hidden = true; reactBtn.setAttribute("aria-expanded", "false"); if (refocus) reactBtn.focus({preventScroll:true}); }
+function react(say){
+  const from = reactFrom; closeReact(true);
+  if (from < 0 || from !== throwerIdx() || performance.now() - lastReact < REACT_COOLDOWN_MS) return;
+  lastReact = performance.now(); reactBtn.classList.add("resting"); setTimeout(() => reactBtn.classList.remove("resting"), REACT_COOLDOWN_MS);
+  showReaction(from, say); sendFx({from:app.s.players[from].id, say});
+}
+addEventListener("pointerdown", e => { if (reactFrom >= 0 && !reactPop.contains(e.target) && !reactBtn.contains(e.target)) closeReact(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && reactFrom >= 0) closeReact(true); });
+addEventListener("resize", () => closeReact());
+/* The speech bubble by player idx's picture. Only what is in REACTIONS can show. A new one replaces their last one. */
+const reactions = {};   // player index -> their bubble on screen
+function showReaction(idx, say){
+  const emoji = REACTIONS.emojis.includes(say), slot = document.querySelectorAll("#players .cp-slot")[idx], av = avatarBox(idx), p = app.s && app.s.players[idx];
+  if (!slot || !av || !p || (!emoji && !REACTIONS.messages.includes(say))) return;
+  if (reactions[idx]) reactions[idx].remove();
+  const el = reactions[idx] = document.createElement("div"); el.className = "reaction" + (emoji ? " emoji" : ""); el.style.setProperty("--pc", p.color); el.textContent = say;
+  $("fxLayer").appendChild(el); sfx("react");
+  /* under the panel and its icons, or above them for the bottom panels. If the buttons at the bottom of a phone are in the way, it goes above them. */
+  const box = slot.getBoundingClientRect(), tb = document.querySelector(".toolbar").getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, up = box.top > innerHeight/2, mid = av.left + av.width/2;
+  const x = Math.max(8, Math.min(innerWidth - w - 8, mid - w/2)); let y = up ? box.top - h - 14 : box.bottom + 14;
+  if (x < tb.right && x + w > tb.left && y < tb.bottom && y + h + 12 > tb.top) y = up ? tb.top - h - 14 : tb.bottom + 14;
+  el.classList.add(up ? "above" : "below"); el.style.left = x + "px"; el.style.top = y + "px"; el.style.setProperty("--tail", Math.max(18, Math.min(w - 18, mid - x)) + "px");
+  /* emojis also float up from the picture */
+  if (emoji && !reducedMotion.matches) for (let k = 0; k < 5; k++){
+    const f = document.createElement("div"); f.className = "floater"; f.textContent = say; f.style.left = mid + "px"; f.style.top = (av.top + av.height/2) + "px"; $("fxLayer").appendChild(f);
+    const dx = (k - 2)*20, far = (up ? -1 : 1)*(70 + (k % 3)*22);
+    f.animate([{transform:"translate(-50%,-50%) scale(.4)", opacity:0}, {transform:`translate(calc(-50% + ${dx*.5}px), calc(-50% + ${far*.3}px)) scale(1)`, opacity:1, offset:.25}, {transform:`translate(calc(-50% + ${dx}px), calc(-50% + ${far}px)) scale(.8)`, opacity:0}], {duration:1300, delay:k*90, easing:"ease-out", fill:"both"}).onfinish = () => f.remove();
+  }
+  setTimeout(() => el.classList.add("gone"), REACT_SHOW_MS);
+  setTimeout(() => { el.remove(); if (reactions[idx] === el) delete reactions[idx]; }, REACT_SHOW_MS + 300);
 }
 /* Full amounts can get long: shrink a corner panel's cash text until it fits */
 function fitCash(){ document.querySelectorAll(".cp-cash").forEach(e => { e.style.fontSize = ""; let f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth && f > 9){ f -= 1; e.style.fontSize = f + "px"; } }); }
@@ -465,6 +552,7 @@ function buildPopup(s, p){
   const color = t.type === "city" ? GROUPS[t.g].color : BEACH_COLOR;
   $("bhead").style.background = color;
   const title = $("btitle"); title.textContent = t.name.toUpperCase();
+  if (isHostCity(s, i)){ const tag = document.createElement("small"); tag.textContent = `Hosting ${celebrationOf(s).name}`; title.appendChild(tag); }
   const lv = $("blevels"); lv.innerHTML = "";
   if (k === "takeover"){
     const owner = byId(s, st.o);
@@ -675,6 +763,7 @@ function rulesHtml(R){
     R.doublesAgain ? "Doubles: play the tile you land on (buy, build, pay or draw a Chance card), then roll again. Three doubles in a row strand you on Lost Island. Doubles also get you off Lost Island." : "Doubles get you off Lost Island. They don't give another roll.",
     `Landing on Lost Island strands you. Roll doubles or pay ${money(BAIL)} for a boat to leave. After three failed rolls you pay and go. An escape card frees you by itself, so you roll as normal on your next turn.`,
     !R.islandRent && "Players stuck on Lost Island can't collect rent.",
+    celebrationOf(app.s) ? `This game celebrates ${celebrationOf(app.s).name}. ${regionCities(celebrationOf(app.s).region)} host it, so they cost more and earn more rent all game.` : CELEBRATION_CHANCE > 0 && "Some games celebrate one of India's festivals from start to finish. Its host cities cost more and earn more rent.",
     R.festivals && `Every game starts with festivals in ${R.festivals === 1 ? "one random city" : R.festivals + " random cities"}. They last the whole game and double the rent there.`,
     "Chance cards can be Boosts (shield, free build, tax exemption, escape card), Setbacks (storm warning, fines, gift a city) or World events (earthquake, big earthquake, meteor shower, blackout, epidemic, force sale, world tour, demolition).",
     "Grand Expo doubles rent in a city you choose. The Airport lets you fly anywhere next turn.",
@@ -939,7 +1028,7 @@ function tickClock(){
 setInterval(tickClock, 1000);
 
 function genCode(){ const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 5; i++) c += A[Math.floor(Math.random()*A.length)]; return c; }
-function stopOnline(){ if (app.unsub){ app.unsub(); app.unsub = null; } if (fxUnsub){ fxUnsub(); fxUnsub = null; } clearTimeout(app.loadTimer); app.code = null; app.pickSeat = null; }
+function stopOnline(){ if (app.unsub){ app.unsub(); app.unsub = null; } fxRun++; closeReact(); if (fxUnsub){ fxUnsub(); fxUnsub = null; } clearTimeout(app.loadTimer); app.code = null; app.pickSeat = null; }
 async function hostRoom(name){
   const code = genCode();
   const s = newState([mkPlayer(app.me, name, 0, false, 0)], {status:"lobby", phase:"lobby", host:app.me, code, created:Date.now(), ver:2, rules:savedSettings()});
@@ -1040,7 +1129,7 @@ async function quitOnline(){
   leaveGame();
 }
 function leaveGame(){
-  hideCard();
+  hideCard(); if (partyOpen) $("partyCard").click();
   saveOffline();
   closeQS(); stopOnline(); app.mode = null; app.sel = -1; $("bmodal").hidden = true;
   setState(demoState(), {reset:true}); showHome();

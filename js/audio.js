@@ -114,6 +114,7 @@ function sfx(kind){
   else if (kind === "meteors"){ tone(55, t, 1.400, "sawtooth", .09, d, 260); tone(mtof(64), t + .1, .9, "triangle", .06, d); tone(mtof(70), t + .35, 1, "triangle", .06, d); }   // the sky goes dark
   else if (kind === "meteor"){ for (let i = 0; i < 5; i++){ hiss(t + i*.12, .16, .03 + i*.016, d, 3400 - i*480); tone(900 - i*130, t + i*.12, .16, "sine", .022 + i*.005, d); } }   // a falling whoosh
   else if (kind === "boom"){ tone(95, t, .35, "sine", .22, d); tone(48, t + .02, .6, "triangle", .2, d); hiss(t, .4, .2, d, 500); hiss(t + .12, .3, .1, d, 2200); }   // it lands
+  else if (kind === "react"){ tone(mtof(76), t, .09, "sine", .08, d); tone(mtof(83), t + .07, .14, "sine", .07, d); }   // a reaction bubble pops up
   /* two quick woofs; also stands in for the dog sound files (dog1 to dog3) if they are missing */
   else if (kind === "bark" || /^dog\d/.test(kind)){ [0, .16].forEach(dt => { tone(520, t + dt, .07, "sawtooth", .06, d, 1600); tone(300, t + dt + .02, .09, "square", .05, d, 1100); hiss(t + dt, .05, .08, d, 2400); }); }   // two quick woofs
   else if (kind === "win"){ [60,64,67,72,76,79,84].forEach((m, i) => tone(mtof(m), t + i*.09, .5, "triangle", .1, d)); }

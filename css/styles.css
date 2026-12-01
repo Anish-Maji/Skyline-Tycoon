@@ -176,7 +176,9 @@ details.rules ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mut
 /* Full-screen game: the board fills the window, players sit in the four corners, moves happen in the middle. */
 body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
 .stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,var(--sky),var(--stage) 75%)}
-#board{display:block;width:100%;height:100%;touch-action:manipulation}
+/* the festival picture behind the board (celebrations.js) */
+#backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#board{position:relative;display:block;width:100%;height:100%;touch-action:manipulation}
 .toolbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:5}
 .toolbar .iconbtn{box-shadow:0 2px 0 var(--line)}
 
@@ -378,6 +380,11 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .fc-pic canvas{display:block;border-radius:var(--radius-lg);background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 22%,#fff),color-mix(in srgb,var(--pc) 40%,#fff))}
 .fc-label{font-weight:800;font-size:14px;letter-spacing:.08em;opacity:.92}
 .fc-name{font-family:var(--display);font-size:clamp(26px,6vw,36px);line-height:1.05;margin-top:4px;text-shadow:0 3px 0 rgba(0,0,0,.2);overflow-wrap:anywhere}
+.partycard .fc-card{width:min(350px,86vw);padding:18px 18px 20px}
+.partycard .fc-pic{margin-bottom:12px;max-width:100%}
+.partycard .fc-pic canvas{max-width:100%}
+.partycard .fc-name{font-size:clamp(22px,5.4vw,30px);text-wrap:balance}
+.pc-text{margin:8px 0 0;font-weight:700;font-size:14px;line-height:1.35;text-wrap:balance;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .fc-fx{position:absolute;inset:0;pointer-events:none}
 .fc-star{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;fill:var(--c);stroke:#fff;stroke-width:2.5;stroke-linejoin:round;transform:scale(0);filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
 .fc-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2.5px #fff;transform:scale(0)}
@@ -420,6 +427,28 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
   background-repeat:no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
 .cp-av.throwable:hover::after,.cp-av.throwable:focus-visible::after{opacity:1}
 .fxlayer{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+/* Quick reactions: the smiley button (next to the held icons), its picker, and the speech bubbles */
+.react-btn{order:-1;transition:opacity .2s}
+.react-btn.resting{opacity:.4;cursor:default}
+.react-pop{--pc:#888;position:fixed;z-index:24;width:min(296px,calc(100vw - 20px));padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface);border:3px solid var(--pc);border-radius:var(--radius-2xl);box-shadow:0 12px 30px rgba(0,0,0,.28);animation:rise .16s ease}
+.react-pop button{border:0;background:var(--sky);color:var(--ink);border-radius:var(--radius-md);cursor:pointer}
+.react-pop button:hover{background:var(--accent-soft)}
+.react-pop button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.rp-emojis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rp-emojis button{height:46px;font-size:26px;line-height:1}
+.rp-msgs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.rp-msgs button{min-height:40px;padding:6px 8px;font-weight:800;font-size:14px}
+.reaction{--pc:#888;--tail:50%;position:absolute;padding:9px 15px;background:#fff;color:#1c2a33;border:3px solid var(--pc);border-radius:var(--radius-2xl);font-family:var(--display);font-size:19px;line-height:1.1;white-space:nowrap;box-shadow:0 8px 18px rgba(0,0,0,.25);transform-origin:var(--tail) 0;animation:reactIn .34s cubic-bezier(.2,1.6,.4,1) both;transition:opacity .25s}
+.reaction.emoji{padding:5px 12px;font-family:var(--body);font-size:36px}
+.reaction::before{content:"";position:absolute;left:var(--tail);width:14px;height:14px;background:#fff;border:solid var(--pc);border-width:3px 0 0 3px}
+.reaction.below::before{top:-10px;transform:translateX(-50%) rotate(45deg)}
+.reaction.above{transform-origin:var(--tail) 100%}
+.reaction.above::before{bottom:-10px;transform:translateX(-50%) rotate(225deg)}
+.reaction.gone{opacity:0}
+.floater{position:absolute;font-size:24px;line-height:1}
+@keyframes reactIn{from{transform:scale(0)}to{transform:scale(1)}}
+@media (max-width:640px){.reaction{font-size:16px;padding:7px 12px}.reaction.emoji{font-size:30px}}
+@media (prefers-reduced-motion: reduce){.reaction,.react-pop{animation:none}}
 .tomato{position:absolute;left:0;top:0;width:34px;height:34px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
 .tomato svg,.splat svg{width:100%;height:100%;display:block;overflow:visible}
 .splat{position:absolute;animation:splatIn .22s cubic-bezier(.2,1.6,.4,1) both;transition:opacity .45s}

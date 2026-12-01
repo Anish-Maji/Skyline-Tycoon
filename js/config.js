@@ -98,6 +98,7 @@ const REGION_HOUSES = {
   rajasthan:   {style:"haveli", wall:"#e3aa62", window:"#7a4328"},
   punjab:      {style:"farmhouse", wall:"#d98d66", window:"#a9d8ea", trim:"#fff3df"},
   himalayas:   {style:"chalet", wall:"#b4783f", window:"#ffd77a"},
+  kashmir:     {style:"chalet", wall:"#8f5f3f", window:"#bfe3f5"},
   central:     {style:"haveli", wall:"#c9c5d6", window:"#54506e"},
   east:        {style:"painted", wall:"#c9763f", band:"#5b2d1a"},
   northeast:   {style:"stilts", wall:"#e6c98a", window:"#6b4a2a"},
@@ -146,7 +147,8 @@ const REGIONS = [
   {id:"up",          name:"Uttar Pradesh", color:"brown", cities:[["Lucknow","LKO",160], ["Agra","AGR",170], ["Varanasi","VNS",150], ["Kanpur","KNU",130], ["Prayagraj","PYJ",120]]},
   {id:"rajasthan",   name:"Rajasthan", color:"orange", cities:[["Jaipur","JAI",180], ["Udaipur","UDR",120], ["Jaisalmer","JSA",90], ["Jodhpur","JDH",130], ["Kota","KTU",100], ["Ajmer","AJM",90], ["Bikaner","BKB",80]]},
   {id:"punjab",      name:"Punjab", color:"yellow", cities:[["Chandigarh","IXC",210], ["Amritsar","ATQ",150], ["Ludhiana","LUH",140], ["Jalandhar","JUC",100], ["Patiala","PTA",90]]},
-  {id:"himalayas",   name:"the Himalayas", color:"blue", cities:[["Shimla","SLV",160], ["Srinagar","SXR",170], ["Dehradun","DED",150], ["Manali","MNA",130], ["Leh","IXL",120], ["Rishikesh","RSK",110], ["Nainital","NTL",100]]},
+  {id:"himalayas",   name:"the Himalayas", color:"blue", cities:[["Shimla","SLV",160], ["Dehradun","DED",150], ["Manali","MNA",130], ["Leh","IXL",120], ["Rishikesh","RSK",110], ["Nainital","NTL",100]]},
+  {id:"kashmir",     name:"Kashmir", color:"purple", cities:[["Srinagar","SXR",170], ["Gulmarg","GLM",140], ["Pahalgam","PHG",130], ["Sonamarg","SNM",100], ["Anantnag","ANT",80]]},
   {id:"central",     name:"Central India", color:"teal", cities:[["Indore","IDR",190], ["Bhopal","BHO",160], ["Raipur","RPR",120], ["Gwalior","GWL",110], ["Jabalpur","JLR",100], ["Ujjain","UJN",90]]},
   {id:"east",        name:"East India", color:"brown", cities:[["Patna","PAT",90], ["Jamshedpur","IXW",110], ["Ranchi","RAN",70], ["Dhanbad","DBD",70], ["Gaya","GAY",60]]},
   {id:"northeast",   name:"the North East", color:"pink", cities:[["Guwahati","GAU",120], ["Gangtok","GTK",110], ["Shillong","SHL",100], ["Imphal","IMF",80], ["Agartala","IXA",70], ["Itanagar","ITA",70], ["Kohima","KOH",60], ["Aizawl","AJL",60]]},
@@ -207,6 +209,36 @@ const PRICE_SURPRISE = .6, PRICE_JITTER = .15;
 /* Bargains: each game, 0 to max random cities (big or small) cost only from-to of their price (.4 to .6 = 40% to 60%).
    Building and rent there are lower too, since both follow the land price. Set max to 0 for no bargains. */
 const BARGAINS = {max:4, from:.4, to:.6};
+/* ================= CELEBRATIONS =================
+   A game can celebrate one of India's festivals from start to finish (not the same as the FESTIVALS flags above, which
+   double the rent in random cities). The board, its middle and the background get that festival's look, drawn in
+   js/celebrations.js. The host region is always on the board, its cities get the highest prices, so they earn more rent
+   too, and they never get the double-rent flags or the Grand Expo on top.
+   CELEBRATION_CHANCE is how often a game has one (.7 = 7 games out of 10). The rest are the plain board. 0 turns them off.
+   CELEBRATION_PRICE multiplies the host cities' prices once they have the highest ones (1.1 = 10% more).
+   To leave a festival out, remove its line. Each one has:
+     name, greeting   shown on the card when the game starts and in the menu
+     region, lead     the host region, and the city (by code) that is always on the board
+     sky, night       the background in light and dark mode: [middle, edges]. Keep them soft, so the board stands out
+     grass, colors    the middle of the board, and the colors of the decorations
+     scene, drift, ground, rim, prop   which drawings it uses: SCENES, DRIFTS, GROUNDS, RIMS and MOTIFS in celebrations.js
+   Please don't add gods, idols or places of worship, since tiles get hit by earthquakes and meteors. */
+const CELEBRATION_CHANCE = .7, CELEBRATION_PRICE = 1.1;
+const CELEBRATIONS = {
+  durga:     {name:"Durga Puja", greeting:"HAPPY DURGA PUJA!", region:"bengal", lead:"CCU", sky:["#f6fcff", "#cde6f6"], night:["#1d3a4d", "#12242f"], grass:"#93cd74", colors:["#d62839", "#ffffff", "#f2b51c", "#e8590c"], scene:"kash", drift:"shiuli", ground:"alpona", rim:"saree", prop:"dhak"},
+  diwali:    {name:"Diwali", greeting:"HAPPY DIWALI!", region:"up", lead:"LKO", sky:["#fff8e6", "#f5dfe9"], night:["#332650", "#191532"], grass:"#86c06d", colors:["#f59e0b", "#e0317a", "#8b4fd8", "#fde047"], scene:"lanterns", drift:"lanterns", ground:"rangoli", rim:"lights", prop:"diya"},
+  holi:      {name:"Holi", greeting:"HAPPY HOLI!", region:"rajasthan", lead:"JAI", sky:["#fffafd", "#e6ecfb"], night:["#33304f", "#1b1d35"], grass:"#a3d67c", colors:["#ec4899", "#facc15", "#38bdf8", "#4cc46a", "#a855f7"], scene:"powder", drift:"powder", ground:"splashes", rim:"flags", prop:"gulal"},
+  ganesh:    {name:"Ganesh Chaturthi", greeting:"HAPPY GANESH CHATURTHI!", region:"maharashtra", lead:"BOM", sky:["#fffaec", "#ffe3c4"], night:["#45301f", "#261a14"], grass:"#93c96c", colors:["#ff8a1f", "#ffc61a", "#d93a3f", "#2fa84f"], scene:"marigolds", drift:"petals", ground:"marigold", rim:"marigolds", prop:"modak"},
+  onam:      {name:"Onam", greeting:"HAPPY ONAM!", region:"kerala", lead:"COK", sky:["#fffdec", "#d3eed9"], night:["#1f4237", "#12271f"], grass:"#86c96e", colors:["#f7b500", "#f97316", "#d9304f", "#ffffff", "#8b4fd8"], scene:"backwater", drift:"petals", ground:"pookalam", rim:"leaves", prop:"umbrella"},
+  tulip:     {name:"Tulip Festival", greeting:"WELCOME TO THE TULIP FESTIVAL!", region:"kashmir", lead:"SXR", sky:["#fbfaff", "#d5e5f8"], night:["#2b3656", "#171f37"], grass:"#93d07c", colors:["#e5484d", "#ffb703", "#ff7ab6", "#8b5fd6", "#ffffff"], scene:"mountains", drift:"petals", ground:"tulips", rim:"flowers", prop:"tulip"},
+  pongal:    {name:"Pongal", greeting:"HAPPY PONGAL!", region:"tamilnadu", lead:"MAA", sky:["#fffbe3", "#ffe6b3"], night:["#453a1f", "#261f12"], grass:"#a0cd68", colors:["#e8452f", "#ffc61a", "#2f9e5b", "#ffffff"], scene:"harvest", drift:"leaves", ground:"kolam", rim:"leaves", prop:"pot"},
+  navratri:  {name:"Navratri", greeting:"HAPPY NAVRATRI!", region:"gujarat", lead:"AMD", sky:["#fff7f9", "#e6e0fb"], night:["#3a2850", "#1e1630"], grass:"#92ca74", colors:["#d9246c", "#f7a823", "#1f9c8c", "#6f45d8"], scene:"bunting", drift:"sparkles", ground:"garba", rim:"mirrors", prop:"dandiya"},
+  baisakhi:  {name:"Baisakhi", greeting:"HAPPY BAISAKHI!", region:"punjab", lead:"ATQ", sky:["#fffde8", "#e0f1c4"], night:["#3a4220", "#1f2613"], grass:"#acd06a", colors:["#f0a51a", "#e8452f", "#2f7fe0", "#2f9e5b"], scene:"wheat", drift:"petals", ground:"fields", rim:"flags", prop:"wheat"},
+  chhath:    {name:"Chhath Puja", greeting:"HAPPY CHHATH PUJA!", region:"east", lead:"PAT", sky:["#fff6e6", "#ffd9bd"], night:["#4a3030", "#271c22"], grass:"#95c86e", colors:["#f97316", "#ffc61a", "#d93a3f", "#2f9e5b"], scene:"sunrise", drift:"petals", ground:"sun", rim:"marigolds", prop:"basket"},
+  eid:       {name:"Eid", greeting:"EID MUBARAK!", region:"deccan", lead:"HYD", sky:["#f5fdfa", "#d4e8ea"], night:["#1c4046", "#10252d"], grass:"#86c67a", colors:["#1f9c7c", "#f2b51c", "#ffffff", "#6f5cd6"], scene:"moon", drift:"sparkles", ground:"stars", rim:"lights", prop:"lantern"},
+  christmas: {name:"Christmas", greeting:"MERRY CHRISTMAS!", region:"northeast", lead:"SHL", sky:["#f8fdfb", "#d7e9f2"], night:["#1f3d42", "#122429"], grass:"#86c780", colors:["#d62839", "#1f8a4c", "#f2b51c", "#ffffff"], scene:"pines", drift:"snow", ground:"star", rim:"lights", prop:"tree"},
+  carnival:  {name:"Goa Carnival", greeting:"VIVA CARNIVAL!", region:"goa", lead:"GOI", sky:["#f4feff", "#fbe0ee"], night:["#2f3157", "#191a35"], grass:"#92d07c", colors:["#f0418a", "#ffc61a", "#22b8cf", "#7c5cd6", "#ff7a3d"], scene:"balloons", drift:"confetti", ground:"party", rim:"flags", prop:"mask"}
+};
 /* The one tax tile charges this share of what all your cities and beaches are worth (what you paid for them). No property, no tax. */
 const TAX_RATE = .1;
 const SIDES = [[1,2,3,5,6,7],[9,10,12,14,15],[17,19,20,22,23],[25,26,30,31]];
@@ -279,6 +311,12 @@ const ASSETS = {
   landmarks:  {},  // landmark pictures by city code, e.g. CCU: "assets/landmarks/victoria-memorial.png"
   props:      { pine: null, palm: null, money: null },
   cards:      {}   // Chance card pictures by card id, e.g. shield: "assets/cards/shield.png" (shown at 240 x 170)
+};
+/* Quick reactions: what the smiley button next to your panel offers. Players can only send what is listed here.
+   Keep the messages short (about 12 letters). */
+const REACTIONS = {
+  emojis:   ["😂", "😮", "😭", "😡", "🔥", "👏", "🎉", "👑"],
+  messages: ["Nice!", "Pay up!", "Lucky!", "Oh no!", "Well played!", "Hurry up!", "Not again!", "Good game!"]
 };
 /* Background music: a sound file that loops while the Music button is on. Volume is 0 to 1.
    Set src to null to go back to the music generated in code (js/audio.js). */

@@ -499,7 +499,7 @@ function act(s0, a){
     }
     default: return E("Unknown move.");
   }
-  s.rev = (s.rev||0) + 1; s.moveAt = Date.now();   // moveAt: when the last move happened, for the idle check online
+  s.rev = (s.rev||0) + 1; s.moveAt = Date.now();   // moveAt: when the last move happened, by the mover's own clock (never compare it with another device's clock)
   return {s};
 }
 function botAction(s){

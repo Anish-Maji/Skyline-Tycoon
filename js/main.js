@@ -120,7 +120,7 @@ function hideCard(){ clearTimeout(cardT); $("card").hidden = true; if (cardOpen)
 $("card").onclick = hideCard;
 
 /* " · auto move in 12s" when an online player is about to run out of time */
-function turnClock(s){ if (app.mode !== "online" || s.status !== "playing" || chancePickMs(s)) return ""; const left = idleLeft(s); return left != null && left < 15000 ? ` · auto move in ${Math.max(0, Math.ceil(left/1000))}s` : ""; }
+function turnClock(s){ if (app.mode !== "online" || s.status !== "playing" || chancePickMs(s)) return ""; const left = idleLeft(s); return left == null || left >= 15000 ? "" : left > 0 ? ` · auto move in ${Math.ceil(left/1000)}s` : " · auto move soon"; }
 /* Whose turn the screen shows. The engine passes the turn on as soon as a move is decided, but while that move is still
    playing out on the board (dice, walk, cash stack, building) the player who rolled stays highlighted. Same rule as the board. */
 function shownTurn(s){
@@ -575,7 +575,7 @@ function scheduleBot(){
    safe automatic move for them: roll, pass on buying, sell automatically if they owe money. After MISSED_TURNS_FOR_BOT
    missed turns a bot takes their seat. If the bots stop because the browser playing them is gone, another player's game
    takes over after BOT_STALL_MS. Each player waits a little longer than the one before, so only one of them steps in. */
-const IDLE_MS = 45000, BOT_STALL_MS = 8000, STAGGER_MS = 3000, AUTO_FOLLOW_MS = 3000;   // AUTO_FOLLOW_MS: next choice in a turn already being auto-played
+const IDLE_MS = 45000, BOT_STALL_MS = 8000, STAGGER_MS = 3000, TURN_GRACE_MS = 8000, AUTO_FOLLOW_MS = 3000;   // AUTO_FOLLOW_MS: next choice in a turn already being auto-played
 function autoMove(s){
   const k = s.phase === "act" && s.pending ? s.pending.k : null;
   if (k && CHANCE_PICKS[k]){ const o = chanceOptions(s, s.players[s.turn], k); return o.length ? {t:k, tile:o[Math.floor(Math.random()*o.length)]} : {t:"skip"}; }
@@ -585,14 +585,26 @@ function autoMove(s){
 /* A Chance pick has its own longer countdown (PICK_MS), so the idle limit waits a little past it, and the turn line does not show a second countdown */
 const chancePickMs = s => s.phase === "act" && s.pending && CHANCE_PICKS[s.pending.k] ? (PICK_MS_BY[s.pending.k] || PICK_MS) : 0;
 function idleLimit(s){ const cur = s.players[s.turn]; return cur.bot ? BOT_STALL_MS : s.autoFor === cur.id ? AUTO_FOLLOW_MS : Math.max(IDLE_MS, chancePickMs(s) + 5000); }
-function idleLeft(s){ const cur = s.players[s.turn]; return cur.bot ? null : idleLimit(s) - (Date.now() - (s.moveAt || Date.now())); }
+/* How long the current player has had to make this move, in ms, or null while it can't be made yet.
+   Every device times this itself, from the moment its own board is ready (dice, walk, cards, bands and sounds are done).
+   It never compares s.moveAt with this device's clock: that time comes from another device, and clocks can differ by
+   many seconds. performance.now() is a stopwatch, so changing the clock doesn't affect it either. */
+const turnTimer = {key:null, at:null};
+function turnElapsed(s){
+  const key = app.code + ":" + s.rev; if (turnTimer.key !== key){ turnTimer.key = key; turnTimer.at = null; }   // every move starts over
+  if (turnTimer.at == null && !board.busy() && !cardBusy() && !app.writing) turnTimer.at = performance.now();
+  return turnTimer.at == null ? null : performance.now() - turnTimer.at;
+}
+function idleLeft(s){ const cur = s.players[s.turn], el = cur.bot ? null : turnElapsed(s); return el == null ? null : idleLimit(s) - el; }
 setInterval(function watchdog(){
   const s = app.s; if (app.mode !== "online" || !s || s.status !== "playing" || app.writing || app.readOnly) return;
   if (board.busy() || cardBusy()) return;
   const cur = s.players[s.turn], humans = activeHumans(s), rank = humans.findIndex(p => p.id === app.me);
   if (rank < 0 || cur.id === app.me) return;                       // only players still in the game, never for my own turn
-  const idle = Date.now() - (s.moveAt || Date.now()), limit = idleLimit(s) + rank*STAGGER_MS;
-  if (idle < limit) return;
+  /* Another device can be ready a little before the player's own (a card tapped away sooner, Sound off, a slow connection),
+     so a person gets TURN_GRACE_MS more before anyone moves for them */
+  const idle = turnElapsed(s), grace = cur.bot || s.autoFor === cur.id ? 0 : TURN_GRACE_MS, limit = idleLimit(s) + grace + rank*STAGGER_MS;
+  if (idle == null || idle < limit) return;
   dispatch(cur.bot ? botAction(s) : Object.assign(autoMove(s), {auto:true}), true);   // stalled bot: play it; idle player: safe move
 }, 1000);
 function saveOffline(){ if (app.mode === "offline" && app.s) store("skyline.offline", app.s.status === "playing" ? JSON.stringify(Object.assign({}, app.s, {savedAt:Date.now()})) : null); }

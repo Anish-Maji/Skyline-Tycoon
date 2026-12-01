@@ -471,7 +471,7 @@ function buildPopup(s, p){
     title.innerHTML = `<small></small>${esc(t.name.toUpperCase())}`; title.querySelector("small").textContent = "Owned by " + owner.name;
     const card = document.createElement("div"); card.className = "lv owned"; card.style.maxWidth = "180px"; card.style.justifySelf = "center";
     if (t.type === "beach") lv.appendChild(beachPanel(owner.color, owned(s, owner.id).filter(j => TILES[j].type === "beach").length));
-    else { card.appendChild(levelArt(st.l, owner.color, t.type, 1, PALACES[t.code])); card.insertAdjacentHTML("beforeend", `<div class="lab">${levelName(st.l, i)}</div>`); lv.appendChild(card); }
+    else { card.appendChild(levelArt(st.l, owner.color, t.type, 1, cityLook(i))); card.insertAdjacentHTML("beforeend", `<div class="lab">${levelName(st.l, i)}</div>`); lv.appendChild(card); }
     $("brent").innerHTML = `Rent rate: <b>${money(rentOf(s, i))}</b>`;
     const b = $("bbuy"); b.disabled = p.cash < s.pending.cost; b.textContent = b.disabled ? `Not enough money (${money(s.pending.cost)})` : `Take over for ${money(s.pending.cost)}`; b.onclick = () => closePop({t:"takeover"});
     $("bfoot").innerHTML = (p.cash < s.pending.cost ? `You need <b>${money(s.pending.cost - p.cash)}</b> more to buy it out.` : `${esc(owner.name)} gets the money and can't refuse. You'll have <b>${moneyFull(p.cash - s.pending.cost)}</b> left.`);
@@ -492,7 +492,7 @@ function buildPopup(s, p){
   const cards = [];
   for (let L = 1; L <= 5; L++){
     const c = document.createElement("div"); c.className = "lv"; c.tabIndex = 0; c.setAttribute("role", "checkbox");
-    c.appendChild(levelArt(L, p.color, "city", 1, PALACES[t.code]));
+    c.appendChild(levelArt(L, p.color, "city", 1, cityLook(i)));
     c.insertAdjacentHTML("beforeend", `<div class="lab"><span class="box"></span>${levelName(L, i)}</div><div class="cost"></div>`);
     const costEl = c.querySelector(".cost");
     const isOwned = L <= cur, cost = isOwned ? 0 : costRange(t, cur, L);
@@ -514,7 +514,7 @@ function buildPopup(s, p){
     const b = $("bbuy"); b.disabled = pop.sel <= cur || cost > p.cash;
     b.textContent = pop.sel <= cur ? (costRange(t, cur, cur + 1) > p.cash ? `Not enough money (${money(costRange(t, cur, cur + 1))})` : "Pick something to build") : `${k === "buy" ? "Buy" : "Build"} for ${money(cost)}`;
     b.onclick = () => closePop(k === "buy" ? {t:"buy", to:pop.sel} : {t:"upgrade", to:pop.sel});
-    $("bfoot").innerHTML = (pop.sel >= 5 ? `${levelName(5, i)}s can't be bought from you.` : `Other players can buy it from you for: <b>${money(2*costRange(t, 0, lvl))}</b>`)
+    $("bfoot").innerHTML = (pop.sel >= 5 ? `${LANDMARKS[t.code] ? "The " + levelName(5, i) : "A Hotel"} can't be bought from you.` : `Other players can buy it from you for: <b>${money(2*costRange(t, 0, lvl))}</b>`)
       + (cap < 5 ? `<br>First lap: you can build up to ${LEVEL_NAMES[cap]}. Pass Start to unlock the rest.` : "")
       + (step < 5 && cur < 4 ? "<br>You can build one level each time you land here." : "");
   }
@@ -667,9 +667,9 @@ function rulesHtml(R){
   const wins = [R.tripleMonopoly && "three full color sets", R.beachMonopoly && "all four beaches", R.lineMonopoly && "every city on one side"].filter(Boolean);
   const li = [
     `Each tycoon starts with ${money(R.startCash)}. Roll two dice and move around the board.${R.lapBonus ? ` Pass Start to collect ${money(R.lapBonus)}.` : ""}`,
-    R.directBuild ? "Buy a city's land and up to three houses in one go. Land on it again to build more, then a Hotel (a Palace in some cities)." : "Buy a city's land, then build one level each time you land there, up to a Hotel (a Palace in some cities).",
-    `On your first lap you can build up to ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL]}. Pass Start once to unlock ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]}, Hotels and Palaces.`,
-    "Rent doubles when you own a whole color set. Hotels, Palaces and beaches can't be bought out. Hotels and Palaces survive the Earthquake card, but a Big earthquake can flatten anything and meteors can take a level off.",
+    R.directBuild ? "Buy a city's land and up to three houses in one go. Land on it again to build more, then its landmark, such as the Taj Mahal, or a Hotel." : "Buy a city's land, then build one level each time you land there, up to its landmark, such as the Taj Mahal, or a Hotel.",
+    `On your first lap you can build up to ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL]}. Pass Start once to unlock ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]}, Hotels and landmarks.`,
+    "Rent doubles when you own a whole color set. Hotels, landmarks and beaches can't be bought out. Hotels and landmarks survive the Earthquake card, but a Big earthquake can flatten anything and meteors can take a level off.",
     "Land on a rival's city to pay rent, then buy it from them for twice its value if you can afford it.",
     "Beaches pay more the more of them you own.",
     R.doublesAgain ? "Doubles: play the tile you land on (buy, build, pay or draw a Chance card), then roll again. Three doubles in a row strand you on Lost Island. Doubles also get you off Lost Island." : "Doubles get you off Lost Island. They don't give another roll.",

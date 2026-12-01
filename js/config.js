@@ -27,30 +27,91 @@ const DEFAULT_SETTINGS = {playTime:60, startCash:START_CASH, lapBonus:GO_BONUS, 
 const SETTING_RANGES = {startCash:{min:200, max:10000, step:100}, lapBonus:{min:0, max:2000, step:50}, festivals:{min:0, max:10, step:1}};
 const PLAY_TIMES = [20, 60, 120, 0];
 const LEVEL_NAMES = ["", "Land", "House 1", "House 2", "House 3", "Hotel"];
-/* Cities whose top building is a Palace instead of a Hotel, by city code. It costs, earns and is protected exactly like a
-   Hotel; only the building and its name differ. style is the design (palace() in render.js): "lake", "fort", "tiers" or
-   "domes". wall is the wall color (domes and flags take the owner's color); window is optional.
-   Remove a line to go back to a Hotel, or add a city, e.g. CCU:{style:"domes", wall:"#f4f1ec"}. */
-const PALACES = {
-  UDR: {style:"lake",  wall:"#f3eee2", window:"#4b6f8f"},   // Udaipur: white, in the water
-  JSA: {style:"fort",  wall:"#dfae5b"},                     // Jaisalmer: golden sandstone
-  JAI: {style:"tiers", wall:"#e08a78", window:"#8a3f3c"},   // Jaipur: pink
-  LKO: {style:"domes", wall:"#ead6a4"},                     // Lucknow: warm cream
-  HYD: {style:"domes", wall:"#b9d3c8", window:"#3f5f5a"},   // Hyderabad: pale green
-  JDH: {style:"fort",  wall:"#d39a72"},                     // Jodhpur
-  BKB: {style:"fort",  wall:"#c8735a"},                     // Bikaner
-  GWL: {style:"fort",  wall:"#d8bd8a"},                     // Gwalior
-  KTU: {style:"lake",  wall:"#f0e3cf", window:"#6b5a7f"},   // Kota
-  MYQ: {style:"domes", wall:"#e9dcc3", window:"#8a3f3c"},   // Mysuru
-  PTA: {style:"tiers", wall:"#e3c08f"},                     // Patiala
-  AGR: {style:"fort",  wall:"#bf6a4e"},                     // Agra
-  BDQ: {style:"domes", wall:"#dcae86"},                     // Vadodara
-  IDR: {style:"tiers", wall:"#efe0bd", window:"#6f5a3f"},   // Indore
-  BHO: {style:"lake",  wall:"#f2d9cf", window:"#7f4b4b"},   // Bhopal
-  IXA: {style:"lake",  wall:"#f6f4ee", window:"#4f7f6b"},   // Agartala
-  KLH: {style:"domes", wall:"#b9b3a6", window:"#4b4b5f"},   // Kolhapur
-  IXM: {style:"domes", wall:"#f0d9a0", window:"#8a5a3c"},   // Madurai
-  BHJ: {style:"tiers", wall:"#d9b48f"}                      // Bhuj
+/* Cities whose top building is their own landmark instead of a Hotel, by city code. It costs, earns and is protected
+   exactly like a Hotel; only the building and its name differ. name is shown in the game, style is the drawing
+   (LANDMARK_ART in js/landmarks.js), and wall, window and so on are colors (soft: lighter shadows, for white marble). A city that isn't listed gets the Hotel.
+   "lake", "fort", "tiers", "royal", "clocktower", "lighthouse", "bridge", "toytrain" and "houseboat" work for any city;
+   the others are drawings of one real place. Temples, gurdwaras and churches are left out on purpose, because
+   buildings here get wiped out by earthquakes and meteors. */
+const LANDMARKS = {
+  /* one of a kind */
+  CCU: {name:"Victoria Memorial", style:"victoria", soft:true},       // Kolkata
+  DEL: {name:"India Gate", style:"indiagate"},             // Delhi
+  BOM: {name:"Gateway of India", style:"gateway"},         // Mumbai
+  AGR: {name:"Taj Mahal", style:"taj", soft:true},                    // Agra
+  HYD: {name:"Charminar", style:"charminar"},              // Hyderabad
+  JAI: {name:"Hawa Mahal", style:"hawa"},                  // Jaipur
+  LKO: {name:"Rumi Darwaza", style:"rumi"},                // Lucknow
+  PAT: {name:"Golghar", style:"golghar"},                  // Patna
+  BLR: {name:"Vidhana Soudha", style:"soudha"},            // Bengaluru
+  MAA: {name:"Chennai Central", style:"station"},          // Chennai
+  COK: {name:"Fishing Nets", style:"nets"},                // Kochi
+  VTZ: {name:"Submarine Museum", style:"submarine"},       // Vizag: INS Kursura
+  SLV: {name:"Viceregal Lodge", style:"lodge"},            // Shimla
+  AMD: {name:"Teen Darwaza", style:"threegates"},          // Ahmedabad
+  WGC: {name:"Kakatiya Arch", style:"thoranam"},           // Warangal
+  PNQ: {name:"Shaniwar Wada", style:"wada"},               // Pune
+  IXL: {name:"Leh Palace", style:"lehpalace"},             // Leh
+  /* bridges. kind: cantilever, truss, cable or suspension */
+  HWH: {name:"Howrah Bridge", style:"bridge", kind:"cantilever", wall:"#7f93a3"},
+  GAU: {name:"Saraighat Bridge", style:"bridge", kind:"truss", wall:"#c4574a"},                              // Guwahati
+  PYJ: {name:"New Yamuna Bridge", style:"bridge", kind:"cable", wall:"#dfe3e6", cable:"#e8a33c"},            // Prayagraj
+  RSK: {name:"Lakshman Jhula", style:"bridge", kind:"suspension", wall:"#b55a3c", cable:"#5f6a72"},          // Rishikesh
+  /* lighthouses, trains, houseboats and clock towers */
+  PNY: {name:"Old Lighthouse", style:"lighthouse", wall:"#fff6e6", band:"#f0b429"},                          // Puducherry
+  GOI: {name:"Aguada Lighthouse", style:"lighthouse", wall:"#fffdf6", band:"#e8dcc4"},                       // Panaji
+  PUI: {name:"Puri Lighthouse", style:"lighthouse", wall:"#ffffff", band:"#d9463c"},
+  UDP: {name:"Kapu Lighthouse", style:"lighthouse", wall:"#ffffff", band:"#2b3035"},                         // Udupi
+  DJL: {name:"Toy Train", style:"toytrain", wall:"#f3e3c2", train:"#2f6fb0"},                                // Darjeeling
+  OOT: {name:"Nilgiri Train", style:"toytrain", wall:"#dfe8c9", train:"#2e8a74"},                            // Ooty
+  SXR: {name:"Dal Houseboat", style:"houseboat", wall:"#a5673a", hull:"#8a5530"},                            // Srinagar
+  ALP: {name:"Houseboat", style:"houseboat", roof:"thatch", wall:"#d9b277", hull:"#4a3122"},                 // Alappuzha
+  DED: {name:"Clock Tower", style:"clocktower", wall:"#f3e6c6", cap:"#b5533c"},                              // Dehradun
+  LUH: {name:"Clock Tower", style:"clocktower", wall:"#b9604a", cap:"#8d3f33"},                              // Ludhiana
+  MRT: {name:"Clock Tower", style:"clocktower", wall:"#e8a39a", cap:"#b04a4a"},                              // Meerut
+  /* palaces and forts (their domes and flags take the owner's color) */
+  UDR: {name:"Lake Palace", style:"lake", wall:"#f3eee2", window:"#4b6f8f"},                                 // Udaipur
+  KTU: {name:"Jag Mandir", style:"lake", wall:"#e3a184", window:"#6b5a7f"},                                  // Kota: a palace on the lake
+  BHO: {name:"Gohar Mahal", style:"lake", wall:"#f2d9cf", window:"#7f4b4b"},                                 // Bhopal
+  IXA: {name:"Ujjayanta Palace", style:"lake", wall:"#f6f4ee", window:"#4f7f6b"},                            // Agartala
+  JSA: {name:"Jaisalmer Fort", style:"fort", wall:"#dfae5b"},
+  JDH: {name:"Mehrangarh Fort", style:"fort", wall:"#d39a72"},                                               // Jodhpur
+  BKB: {name:"Junagarh Fort", style:"fort", wall:"#c8735a"},                                                 // Bikaner
+  GWL: {name:"Gwalior Fort", style:"fort", wall:"#d8bd8a"},
+  VNS: {name:"Ramnagar Fort", style:"fort", wall:"#e0c096"},                                                 // Varanasi
+  ATQ: {name:"Gobindgarh Fort", style:"fort", wall:"#b86a4c"},                                               // Amritsar
+  CTC: {name:"Barabati Fort", style:"fort", wall:"#a99a86"},                                                 // Cuttack
+  MYQ: {name:"Mysore Palace", style:"royal", wall:"#e9dcc3", window:"#8a3f3c", gold:true},                              // Mysuru
+  BDQ: {name:"Laxmi Vilas Palace", style:"royal", wall:"#dcae86"},                                           // Vadodara
+  KLH: {name:"New Palace", style:"royal", wall:"#b9b3a6", window:"#4b4b5f"},                                 // Kolhapur
+  IXM: {name:"Nayakkar Palace", style:"royal", wall:"#f0d9a0", window:"#8a5a3c"},                            // Madurai
+  IDR: {name:"Rajwada Palace", style:"tiers", wall:"#efe0bd", window:"#6f5a3f"},                             // Indore
+  PTA: {name:"Qila Mubarak", style:"tiers", wall:"#e3c08f"},                                                 // Patiala
+  BHJ: {name:"Prag Mahal", style:"tiers", wall:"#d9b48f"}                                                    // Bhuj
+};
+/* How House 3 looks in each region. style is the drawing (HOUSE_ART in js/landmarks.js): towers, haveli, chalet, stilts,
+   deco, tiled, villa, farmhouse, painted or terrace. The rest are its colors. A region that isn't listed gets the
+   plain House 3. Roofs, awnings and flags always take the owner's color. */
+const REGION_HOUSES = {
+  capital:     {style:"towers", wall:"#6fb1d6", window:"#2c5577"},
+  up:          {style:"haveli", wall:"#f1e2bd", window:"#7a5a3a"},
+  rajasthan:   {style:"haveli", wall:"#e3aa62", window:"#7a4328"},
+  punjab:      {style:"farmhouse", wall:"#d98d66", window:"#a9d8ea", trim:"#fff3df"},
+  himalayas:   {style:"chalet", wall:"#b4783f", window:"#ffd77a"},
+  central:     {style:"haveli", wall:"#c9c5d6", window:"#54506e"},
+  east:        {style:"painted", wall:"#c9763f", band:"#5b2d1a"},
+  northeast:   {style:"stilts", wall:"#e6c98a", window:"#6b4a2a"},
+  deccan:      {style:"towers", wall:"#58b8a4", window:"#1f5f58"},
+  maharashtra: {style:"deco", wall:"#f6d9a8", window:"#4e7f96", trim:"#fff8ea"},
+  tamilnadu:   {style:"tiled", wall:"#f3dfa8", window:"#3e7f6c", trim:"#8a4b2c", floor:"#a8483c", pillars:8},
+  kerala:      {style:"tiled", wall:"#fffaf0", window:"#7a4a28", trim:"#7a4a28", gable:"#8a5530", pillars:6},
+  gujarat:     {style:"haveli", wall:"#9fd0c4", window:"#6b3f2a", trim:"#b77a48"},
+  goa:         {style:"villa", wall:"#f2c14e", trim:"#ffffff", shutter:"#2f7f9c"},
+  andhra:      {style:"terrace", wall:"#fbf6ec", window:"#5f9fb8", trim:"#e6ddca"},
+  odisha:      {style:"painted", wall:"#b5533c", band:"#3a2a1c", window:"#e0a83c", thatch:"#b99a5e"},
+  bengal:      {style:"villa", wall:"#c8604c", trim:"#fff3e0", shutter:"#2f7a56", flat:true},
+  karnataka:   {style:"tiled", wall:"#e9f0ea", window:"#3f6f8f", trim:"#f7f2e6", floor:"#7f8a86", pillars:5},
+  puducherry:  {style:"villa", wall:"#f4d774", trim:"#ffffff", shutter:"#8a949b", flat:true}
 };
 /* The game's public claude.ai link. Invites send friends here with the room code. */
 const SHARE_URL = "https://claude.ai/artifact/3iTp5tUrE5zy2dEtF1kwVr";
@@ -162,19 +223,19 @@ const CARDS = [
   {id:"bonus",     kind:"good",  title:"Investor bonus",      text:"Collect ₹150K."},
   {id:"bday",      kind:"good",  title:"Company anniversary", text:"Every tycoon pays you ₹30K."},
   {id:"jail",      kind:"bad",   title:"Storm warning",       text:"You wash up on Lost Island."},
-  {id:"quake",     kind:"world", title:"Earthquake",          text:"Pick a rival's city. It is wiped out and goes back to the market. Hotels and Palaces stand firm."},
+  {id:"quake",     kind:"world", title:"Earthquake",          text:"Pick a rival's city. It is wiped out and goes back to the market. Hotels and landmarks stand firm."},
   /* nobody picks the target: a random property anywhere on the board is wiped out, Hotels and beaches too */
-  {id:"megaquake", kind:"world", title:"Big earthquake",      text:"A huge quake hits a random property. It is wiped out, even a Hotel or Palace, and goes back to the market."},
+  {id:"megaquake", kind:"world", title:"Big earthquake",      text:"A huge quake hits a random property. It is wiped out, even a Hotel or landmark, and goes back to the market."},
   /* random too: METEORS.count properties each drop one level; land and beaches have only one, so they are wiped out */
-  {id:"meteor",    kind:"world", title:"Meteor shower",       text:"Meteors hit 5 random properties, even Hotels and Palaces. Each drops one level. Land and beaches are wiped out."},
+  {id:"meteor",    kind:"world", title:"Meteor shower",       text:"Meteors hit 5 random properties, even Hotels and landmarks. Each drops one level. Land and beaches are wiped out."},
   {id:"blackout",  kind:"world", title:"Blackout",            text:"Pick a rival's city. It collects no rent for 2 rounds."},
   {id:"fine",      kind:"bad",   title:"Fine",                text:"Pay ₹100K to the bank."},
   {id:"back",      kind:"bad",   title:"Wrong exit",          text:"Go back 3 tiles."},
   {id:"gift",      kind:"bad",   title:"Gift a city",         text:"Give one of your cities to a rival of your choice."},
   {id:"epidemic",  kind:"world", title:"Epidemic",            text:"Rent in one region is halved for 2 rounds."},
-  {id:"forcesale", kind:"world", title:"Force sale",          text:"Buy any rival city that isn't a Hotel or Palace at its normal value."},
+  {id:"forcesale", kind:"world", title:"Force sale",          text:"Buy any rival city that isn't a Hotel or landmark at its normal value."},
   {id:"jet",       kind:"world", title:"World tour",          text:"Go to the Airport and fly anywhere next turn."},
-  {id:"demolish",  kind:"world", title:"Demolition",          text:"Pick a rival's city. Its building drops one level, even a Hotel or Palace."}
+  {id:"demolish",  kind:"world", title:"Demolition",          text:"Pick a rival's city. Its building drops one level, even a Hotel or landmark."}
 ];
 const CARD_KINDS = {good:{label:"Boost", color:"#23915a"}, bad:{label:"Setback", color:"#c9423a"}, world:{label:"World event", color:"#7c5cd6"}};
 /* Big earthquake and Meteor shower: how many tickets each property gets in the draw for what is hit. A rival's property gets "rival" tickets and
@@ -214,7 +275,8 @@ const FACING_BY_SIDE = ["left", "right", "left", "right"];
    See assets/README.md for sizes and anchoring. Paths are relative to index.html. */
 const ASSETS = {
   characters: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null, 8: null, 9: null, 10: null, 11: null }, // one per CHARACTERS entry, drawn facing bottom-right, e.g. "assets/characters/char-0.png"
-  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null, palace: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3, 5 Hotel, palace: every Palace
+  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3 (in every region), 5 Hotel
+  landmarks:  {},  // landmark pictures by city code, e.g. CCU: "assets/landmarks/victoria-memorial.png"
   props:      { pine: null, palm: null, money: null },
   cards:      {}   // Chance card pictures by card id, e.g. shield: "assets/cards/shield.png" (shown at 240 x 170)
 };
@@ -241,4 +303,4 @@ const LANDING_SOUNDS_BY_TYPE = {
   beach: {src:"assets/sounds/beach.mp3", volume:.85, wait:"next"}   // any beach: the lander can buy meanwhile, the next player waits
 };
 /* Heights on the board, in tile units, used when an image replaces a drawing. */
-const ASSET_HEIGHTS = { characters: 1.05, buildings: {1:.7, 2:.75, 3:.8, 4:.95, 5:1.6, palace:1.2}, props: {pine:1.0, palm:1.1, money:.9} };
+const ASSET_HEIGHTS = { characters: 1.05, buildings: {1:.7, 2:.75, 3:.8, 4:.95, 5:1.6}, landmarks:1.25, props: {pine:1.0, palm:1.1, money:.9} };

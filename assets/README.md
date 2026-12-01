@@ -31,7 +31,7 @@ Sizes are in tile units. One unit is the width of a city tile, about 40 to 50 px
 | buildings | 3 | House 2 | 0.8 | 360 x 300 px |
 | buildings | 4 | House 3 | 0.95 | 400 x 380 px |
 | buildings | 5 | Hotel | 1.6 | 300 x 640 px |
-| buildings | palace | Palace (used for every city in `PALACES`) | 1.2 | 480 x 480 px |
+| landmarks | city code, e.g. CCU | That city's landmark (cities in `LANDMARKS` only) | 1.25 | 480 x 500 px |
 | props | pine | Pine tree | 1.0 | 200 x 400 px |
 | props | palm | Palm tree | 1.1 | 260 x 440 px |
 | props | money | Money pile | 0.9 | 600 x 360 px |

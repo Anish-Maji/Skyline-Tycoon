@@ -148,93 +148,14 @@ function parkedJet(X, Y){
 function flag(X, Y, col, hgt){ const c = V.ctx, a = P(X, Y, 0), b = P(X, Y, hgt || .6);
   c.strokeStyle = "#5b4636"; c.lineWidth = Math.max(1.5, V.k*.035); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
   poly([b, [b[0] + V.k*.32, b[1] + V.k*.08], [b[0], b[1] + V.k*.2]], col); }
-/* ---------- Palaces ----------
-   Some cities get a Palace instead of a Hotel as their top building (PALACES in config.js picks the cities, the design and
-   the wall color). Domes, bands, flags and the base plate take the owner's color, like the Hotel's roof.
-   Four designs: "lake" (a white palace in water with rooftop pavilions), "fort" (round towers and battlements),
-   "tiers" (stacked floors of arched windows) and "domes" (one great dome and four slim towers).
-   They are built in their own directions so they fit every side of the board: a runs along the board's edge, q points
-   away from the back corner, z is up. Things nearer the viewer (bigger a + q) are drawn later. */
-const PALACE_SIZE = 1.08, GOLD = "#f0b429";
-function palace(X, Y, col, along, b, look){
-  const S = PALACE_SIZE, c = V.ctx, flip = along !== "X", wall = look.wall, trim = shade(wall, .45), win = look.window || "#6b4636";
-  const at = (a, q, z) => flip ? P(X + q*S, Y + a*S, z*S) : P(X + a*S, Y + q*S, z*S);
-  const block = (a, q, la, lq, z, h, color) => flip ? box3(X + q*S, Y + a*S, lq*S, la*S, h*S, color, z*S) : box3(X + a*S, Y + q*S, la*S, lq*S, h*S, color, z*S);
-  const round = (a, q, r, z0, z1, side, top) => flip ? cylinder(X + q*S, Y + a*S, r*S, z0*S, z1*S, side, top) : cylinder(X + a*S, Y + q*S, r*S, z0*S, z1*S, side, top);
-  /* a pointed arch on the long front wall (at depth q) or on the short end wall (at a) */
-  const arch = (end, wallAt, m, w, z, h, color) => { const p = (u, v) => end ? at(wallAt, m + u*w, z + v*h) : at(m + u*w, wallAt, z + v*h);
-    poly([p(-.5, 0), p(.5, 0), p(.5, .58), p(.32, .82), p(0, 1), p(-.32, .82), p(-.5, .58)], color); };
-  const arches = (end, wallAt, from, to, n, w, z, h) => { for (let k = 0; k < n; k++){ const m = n === 1 ? (from + to)/2 : from + (to - from)*k/(n - 1);
-    arch(end, wallAt, m, w*1.4, z - h*.05, h*1.16, trim); arch(end, wallAt, m, w, z, h, win); } };
-  /* an onion dome with a gold tip */
-  const dome = (a, q, z, r, h, color) => { const [x, y] = at(a, q, z), rx = r*S*V.k*Math.SQRT2, ry = rx/2, hh = h*S*V.k;
-    const right = () => c.bezierCurveTo(x + rx*.25, y - hh*.74, x + rx*1.32, y - hh*.5, x + rx, y);
-    c.strokeStyle = GOLD; c.lineWidth = Math.max(1, V.k*.014); c.beginPath(); c.moveTo(x, y - hh*.94); c.lineTo(x, y - hh*1.3); c.stroke();
-    c.fillStyle = color; c.beginPath(); c.moveTo(x - rx, y); c.bezierCurveTo(x - rx*1.32, y - hh*.5, x - rx*.25, y - hh*.74, x, y - hh); right(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI); c.closePath(); c.fill();
-    c.fillStyle = "rgba(0,0,0,.17)"; c.beginPath(); c.moveTo(x, y - hh); right(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI/2); c.closePath(); c.fill();
-    c.fillStyle = "rgba(255,255,255,.38)"; c.beginPath(); c.ellipse(x - rx*.45, y - hh*.4, rx*.13, hh*.15, .2, 0, Math.PI*2); c.fill();
-    c.fillStyle = GOLD; c.beginPath(); c.arc(x, y - hh*1.08, Math.max(1, V.k*.016), 0, Math.PI*2); c.fill(); };
-  /* a small rooftop pavilion: four thin pillars under a dome */
-  const pavilion = (a, q, z) => { const r = .042; block(a - r, q - r, r*2, r*2, z, .012, trim);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([i, j]) => block(a + i*r*.75 - .007, q + j*r*.75 - .007, .014, .014, z + .012, .075, trim));
-    block(a - r*1.15, q - r*1.15, r*2.3, r*2.3, z + .087, .014, trim); dome(a, q, z + .1, .04, .09, col); };
-  const pennant = (a, q, z) => { const p0 = at(a, q, z), p1 = at(a, q, z + .17), k = V.k*S; c.strokeStyle = "#5b4636"; c.lineWidth = Math.max(1, k*.018);
-    c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); poly([p1, [p1[0] + k*.14, p1[1] + k*.035], [p1[0], p1[1] + k*.08]], col); };
-  const plate = f => drop(piece(b, 0, .3), () => { block(-.42, -.29, .84, .58, 0, .035, col); if (f) f(); });
-
-  if (look.style === "lake"){
-    plate(() => { const w = [[-.395, -.265], [.395, -.265], [.395, .265], [-.395, .265]].map(([a, q]) => at(a, q, .037)); poly(w, "#4fbfe3");
-      c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = Math.max(1, V.k*.012); [[-.22, .245], [.12, .25]].forEach(([a, q]) => { const p = at(a, q, .038), p2 = at(a + .1, q, .038); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p2[0], p2[1]); c.stroke(); });
-      block(-.345, -.215, .69, .43, .036, .045, shade(wall, -.1)); });
-    drop(piece(b, .15, .55), () => { block(-.3, -.17, .6, .34, .08, .28, wall); arches(false, .17, -.23, .23, 5, .06, .12, .17); arches(true, .3, -.1, .1, 3, .06, .12, .17); block(-.32, -.19, .64, .38, .36, .028, trim); });
-    drop(piece(b, .55, .85), () => pavilion(-.26, -.13, .388));
-    drop(piece(b, .35, .7), () => { block(-.15, -.1, .3, .2, .388, .18, wall); arches(false, .1, -.09, .09, 3, .05, .41, .12); arches(true, .15, -.045, .045, 2, .05, .41, .12); block(-.17, -.12, .34, .24, .568, .024, trim); });
-    drop(piece(b, .6, .92), () => { round(0, 0, .085, .592, .64, trim, trim); dome(0, 0, .64, .1, .2, col); });
-    drop(piece(b, .68, 1), () => { pavilion(.26, -.13, .388); pavilion(-.26, .13, .388); pavilion(.26, .13, .388); });
-    return;
-  }
-  if (look.style === "fort"){
-    const tower = (a, q) => { round(a, q, .088, .09, .43, wall, trim); round(a, q, .096, .33, .365, col, null); round(a, q, .104, .43, .475, shade(wall, -.06), shade(wall, .2));
-      for (let k = 0; k < 8; k++){ const t = k*Math.PI/4 + .2, p = [a + Math.cos(t)*.085, q + Math.sin(t)*.085]; block(p[0] - .016, p[1] - .016, .032, .032, .475, .035, wall); } };
-    plate(() => block(-.385, -.255, .77, .51, .035, .055, shade(wall, -.18)));
-    drop(piece(b, .15, .5), () => tower(-.31, -.18));
-    drop(piece(b, .15, .55), () => { block(-.31, -.18, .62, .36, .09, .22, wall); block(-.28, -.15, .56, .3, .31, .004, shade(wall, -.2)); });
-    drop(piece(b, .4, .75), () => { block(-.14, -.1, .28, .19, .31, .34, shade(wall, .12)); arches(false, .09, -.07, .07, 2, .05, .36, .11); arches(false, .09, -.08, .08, 3, .04, .51, .09); arches(true, .14, -.05, .04, 2, .04, .51, .09); block(-.16, -.12, .32, .23, .65, .028, trim); });
-    drop(piece(b, .6, .95), () => { pavilion(-.11, -.005, .678); dome(.04, -.005, .678, .075, .16, col); });
-    drop(piece(b, .3, .6), () => { for (let k = 0; k < 7; k++) block(-.235 + k*.075, .15, .04, .03, .31, .045, wall); for (let k = 0; k < 3; k++) block(.28, -.085 + k*.07, .03, .04, .31, .045, wall);
-      arch(false, .18, 0, .17, .09, .2, trim); arch(false, .18, 0, .12, .09, .165, win); arches(false, .18, -.17, .17, 2, .035, .19, .07); });
-    drop(piece(b, .45, .8), () => { tower(.31, -.18); tower(-.31, .18); });
-    drop(piece(b, .55, .9), () => tower(.31, .18));
-    drop(piece(b, .75, 1), () => pennant(.31, .18, .49));
-    return;
-  }
-  if (look.style === "tiers"){
-    const floors = [[.38, .165, .035, .25, 7, 3], [.285, .13, .31, .21, 5, 2], [.185, .095, .545, .18, 3, 1]];
-    plate();
-    floors.forEach(([A, Q, z, h, n, m], f) => {
-      drop(piece(b, .12 + f*.15, .5 + f*.15), () => { block(-A, -Q, A*2, Q*2, z, h, wall); arches(false, Q, -A + .06, A - .06, n, .055, z + .045, h*.62); arches(true, A, -Q + .06, Q - .06, m, .05, z + .045, h*.62); block(-A - .015, -Q - .015, A*2 + .03, Q*2 + .03, z + h, .025, trim); });
-      /* little domes on the step beside the floor above */
-      const next = floors[f + 1]; if (next) drop(piece(b, .55 + f*.1, .85 + f*.1), () => { const a = (A + next[0])/2; dome(-a, 0, z + h + .025, .04, .1, col); dome(a, 0, z + h + .025, .04, .1, col); });
-    });
-    drop(piece(b, .72, 1), () => { dome(-.13, 0, .75, .045, .1, col); dome(.13, 0, .75, .045, .1, col); dome(0, 0, .75, .075, .17, col); });
-    return;
-  }
-  /* "domes" */
-  const minaret = (a, q) => { round(a, q, .034, .075, .62, wall, trim); round(a, q, .046, .34, .365, trim, trim); round(a, q, .05, .6, .63, trim, trim); dome(a, q, .63, .038, .1, col); };
-  plate(() => block(-.39, -.26, .78, .52, .035, .04, trim));
-  drop(piece(b, .4, .75), () => minaret(-.35, -.22));
-  drop(piece(b, .15, .55), () => { block(-.265, -.18, .53, .36, .075, .31, wall); arches(false, .18, -.19, .19, 2, .075, .13, .17); arches(true, .265, -.1, .1, 2, .075, .13, .17); block(-.28, -.195, .56, .39, .385, .028, trim); });
-  drop(piece(b, .6, 1), () => { round(0, -.01, .13, .413, .49, wall, trim); round(0, -.01, .14, .48, .5, trim, trim); dome(0, -.01, .5, .145, .29, col); });
-  drop(piece(b, .35, .7), () => { block(-.095, .17, .19, .05, .075, .39, shade(wall, .15)); block(-.105, .16, .21, .07, .465, .022, trim); arch(false, .22, 0, .145, .075, .34, trim); arch(false, .22, 0, .105, .075, .28, win); });
-  drop(piece(b, .48, .82), () => { minaret(.35, -.22); minaret(-.35, .22); });
-  drop(piece(b, .55, .9), () => minaret(.35, .22));
-}
 function plot(X, Y, s){ rect3(X - s/2, Y - s/2, X + s/2, Y + s/2, .005, "#f6f2e7", "#d9d0bb", 1); }
 /* b: build progress 0 to 1 while it is being constructed (see popBuilding), or left out when finished.
    With two buildings on a tile, the second starts a little after the first (k = .3 of the way in). */
-function building(level, X, Y, col, along, b, look){   // look: the city's PALACES entry, so its top level is a Palace
-  const slot = level === 5 && look ? "palace" : level;
-  { const [sx, sy] = P(X, Y); if (drawAsset("buildings", slot, sx, sy, V.k*ASSET_HEIGHTS.buildings[slot])) return; }
+function building(level, X, Y, col, along, b, look){   // look: what this city builds (cityLook in landmarks.js): its landmark and its region's House 3
+  const top = level === 5 && look && look.top, home = level === 4 && look && look.house;
+  { const [sx, sy] = P(X, Y); if (top ? drawAsset("landmarks", look.code, sx, sy, V.k*ASSET_HEIGHTS.landmarks) : drawAsset("buildings", level, sx, sy, V.k*ASSET_HEIGHTS.buildings[level])) return; }
+  if (top || home){ const draw = () => top ? landmark(X, Y, col, along, b, top) : regionHouse(X, Y, col, along, b, home);
+    return b == null && !V.breaking ? drawSprite([level, JSON.stringify(top || home), col, along].join("|"), X, Y, draw) : draw(); }
   const ax = along === "X" ? [1, 0] : [0, 1], first = b == null ? null : Math.min(1, b/.7), second = b == null ? null : Math.max(0, (b - .3)/.7);
   if (level <= 1){ plot(X, Y, .34); drop(piece(b, 0, 1), () => flag(X, Y, col)); return; }
   if (level === 2){ house(X, Y, .36, "#fffaf2", col, b); return; }
@@ -245,7 +166,7 @@ function building(level, X, Y, col, along, b, look){   // look: the city's PALAC
     drop(piece(first, .2, 1), () => { box3(tx, ty, .34, .34, .62, "#f2efe8"); poly([P(tx + .34, Y - ax[1]*.22 - .1, .3), P(tx + .34, Y - ax[1]*.22 + .1, .3), P(tx + .34, Y - ax[1]*.22 + .1, .5), P(tx + .34, Y - ax[1]*.22 - .1, .5)], col); });
     house(X + ax[0]*.22, Y + ax[1]*.22, .3, "#fffaf2", col, second); return;
   }
-  if (look) palace(X, Y, col, along, b, look); else hotel(X, Y, .42, col, b);
+  hotel(X, Y, .42, col, b);
 }
 /* Takes a building apart, the reverse of its construction: x goes from 0 (standing) to 1 (gone).
    The roof leaves first, then the walls, then the base plate, and a puff of dust rises from the plot. */
@@ -1028,7 +949,7 @@ const board = (() => {
     c.save(); c.translate(bx, by); c.scale(s, s); c.translate(-bx, -by); resort(X, Y, .8, color); c.restore();
   }
   function popBuilding(i, l, X, Y, color, e){
-    const P0 = buildPop[i], now = performance.now(), look = PALACES[TILES[i].code];
+    const P0 = buildPop[i], now = performance.now(), look = cityLook(i);
     if (!P0 || !P0.to) return building(l, X, Y, color, e, null, look);
     if (now < P0.t){ if (P0.from) building(P0.from.l, X, Y, P0.from.color, e, null, look); return; }   // the old one stands until it is time
     if (now < P0.t + P0.brk){ breakSound(P0); return unbuild(P0.from.l, X, Y, P0.from.color, e, (now - P0.t)/P0.brk, look); }
@@ -1162,9 +1083,9 @@ const board = (() => {
       if (now >= P0.t + P0.brk){ delete buildPop[i]; return; }
       const r = tileRect(i), e = edgeDir(r.side), beach = TILES[i].type === "beach", a = along(r, beach ? .42 : .3), pp = !beach ? a : e === "X" ? [a[0] - .22, a[1]] : [a[0], a[1] - .22];
       items.push({dep:pp[0] + pp[1], f:onTile(i, () => {
-        if (now < P0.t) return beach ? resort(pp[0], pp[1], .8, P0.from.color) : building(P0.from.l, pp[0], pp[1], P0.from.color, e, null, PALACES[TILES[i].code]);
+        if (now < P0.t) return beach ? resort(pp[0], pp[1], .8, P0.from.color) : building(P0.from.l, pp[0], pp[1], P0.from.color, e, null, cityLook(i));
         breakSound(P0); const x = (now - P0.t)/P0.brk;
-        beach ? unresort(pp[0], pp[1], .8, P0.from.color, x) : unbuild(P0.from.l, pp[0], pp[1], P0.from.color, e, x, PALACES[TILES[i].code]);
+        beach ? unresort(pp[0], pp[1], .8, P0.from.color, x) : unbuild(P0.from.l, pp[0], pp[1], P0.from.color, e, x, cityLook(i));
         if (P0.quake) quakeLabel(pp[0], pp[1], x); })}); });
   }
   /* true for a screen point on the board itself, or close above it where the buildings stand */

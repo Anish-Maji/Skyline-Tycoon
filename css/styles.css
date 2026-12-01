@@ -104,6 +104,9 @@ details.rules ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mut
 .bbody .btn.big{max-width:360px;border-radius:var(--radius-pill);font-size:18px}
 .bfoot{margin:0;font-size:14px;color:var(--muted);text-align:center}.bfoot b{color:var(--ink);font-variant-numeric:tabular-nums}
 .linkbtn{background:none;border:0;color:var(--muted);font-weight:700;cursor:pointer;text-decoration:underline;padding:4px}
+/* phones: a more compact build card, and its top can always be reached by scrolling */
+.bmodal{place-items:safe center}
+@media (max-width:560px){.bhead{padding:10px 52px;font-size:21px}.bbody{padding:12px;gap:8px}.levels{gap:8px}.lv{padding:4px 4px 6px;gap:2px}.lv canvas{max-width:104px}.lv .lab{line-height:1.2}}
 @media (prefers-reduced-motion: reduce){.die.roll,.card,.bsheet{animation:none}}
 
 /* Screen 1: host or join */

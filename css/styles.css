@@ -188,9 +188,22 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .hub-actions select{max-width:170px;background:var(--surface)}
 
 /* Player panels in the corners. Seat 1 top-left, 2 top-right, 3 bottom-right, 4 bottom-left. */
-.cp{--pc:#888;position:absolute;display:flex;align-items:stretch;background:var(--surface);border:3px solid var(--pc);border-radius:var(--radius-2xl);box-shadow:0 8px 20px rgba(0,0,0,.14);overflow:hidden;width:min(250px,44vw);z-index:4;transition:transform .2s ease}
-.cp.tl{top:12px;left:12px}.cp.tr{top:12px;right:12px;flex-direction:row-reverse}
-.cp.bl{bottom:12px;left:12px}.cp.br{bottom:12px;right:12px;flex-direction:row-reverse}
+/* .cp-slot holds a panel and the small icons of what that player holds (.cp-held) */
+.cp-slot{position:absolute;display:flex;flex-direction:column;align-items:flex-start;gap:8px;z-index:4;pointer-events:none}
+.cp-slot>*{pointer-events:auto}
+.cp-slot.tl{top:12px;left:12px}.cp-slot.tr{top:12px;right:12px;align-items:flex-end}
+.cp-slot.bl,.cp-slot.br{flex-direction:column-reverse}
+.cp-slot.bl{bottom:12px;left:12px}.cp-slot.br{bottom:12px;right:12px;align-items:flex-end}
+.cp-held{display:flex;gap:6px;padding:0 4px}
+.cp-held:empty{display:none}
+.cp-slot.tr .cp-held,.cp-slot.br .cp-held{flex-direction:row-reverse}
+.held{position:relative;width:36px;height:36px;padding:4px;border:0;border-radius:var(--radius-md);background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.18);cursor:pointer}
+.held svg{display:block;width:100%;height:100%}
+.held:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.held i{position:absolute;right:-5px;bottom:-5px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:var(--radius-pill);background:#1c2a33;color:#fff;font:900 11px/17px var(--body);text-align:center}
+.held i:empty{display:none}
+.cp{--pc:#888;position:relative;display:flex;align-items:stretch;background:var(--surface);border:3px solid var(--pc);border-radius:var(--radius-2xl);box-shadow:0 8px 20px rgba(0,0,0,.14);overflow:hidden;width:min(250px,44vw);transition:transform .2s ease}
+.cp.tr,.cp.br{flex-direction:row-reverse}
 .cp-av{flex:none;width:68px;background:color-mix(in srgb,var(--pc) 28%,var(--surface));display:grid;place-items:end center}
 .cp-av canvas{display:block}
 .cp-info{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -203,11 +216,13 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .cp.turn{box-shadow:0 0 0 4px color-mix(in srgb,var(--pc) 35%,transparent),0 8px 20px rgba(0,0,0,.18);transform:scale(1.04)}
 .cp.out{filter:grayscale(1);opacity:.55}.cp.out .cp-cash{text-decoration:line-through}
 .cp .mini{margin-left:6px}
-@media (max-width:640px){.cp{width:min(170px,46vw);border-radius:var(--radius-lg)}.cp-av{width:46px}.cp-cash{font-size:16px;padding:5px 8px 1px}.cp-name{font-size:11px;padding:3px 8px}.cp-sub{display:none}}
+@media (max-width:640px){.cp{width:min(170px,46vw);border-radius:var(--radius-lg)}.cp-av{width:46px}.cp-cash{font-size:16px;padding:5px 8px 1px}.cp-name{font-size:11px;padding:3px 8px}.cp-sub{display:none}.cp-slot{gap:6px}.held{width:30px;height:30px;padding:3px}}
 
 /* Tile details: a small card that appears when a tile is tapped */
 @media (max-width:560px){.die{width:30px;height:30px;padding:5px;border-radius:var(--radius-sm)}.die i{width:5px;height:5px}.turnline{font-size:11px;padding:4px 9px}.bubble{font-size:11px;padding:5px 10px}.hub{gap:5px}}
 @media (max-width:760px){.toolbar{top:auto;bottom:calc(14px + 60px)}.hub-actions .btn.big{min-width:0;font-size:15px;padding:9px 18px}.hub{width:min(240px,64vw)}}
+/* phones: the toolbar sits above the bottom panels and their icons */
+@media (max-width:640px){.toolbar{bottom:116px}}
 
 /* Not enough money (to buy a city, or to pay rent or tax): a wide blue band across the board with big white words,
    soft at every edge. For a debt the sell card follows; for a purchase the locked buy popup follows. */
@@ -237,6 +252,8 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .selltag.on .box::after{content:"";width:8px;height:4px;border-left:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
 .selltag .nm{display:none}
 .hub.dimmed{visibility:hidden}
+.hub{transition:opacity .25s ease}
+.hub.under-meteors{opacity:0} /* a Meteor shower is falling */
 @media (prefers-reduced-motion: reduce){.alertband,.debt{animation:none}}
 
 /* Play clock in the toolbar */

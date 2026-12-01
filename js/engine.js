@@ -34,30 +34,65 @@ function moneyFull(n){ n = Math.round(n*1000); return (n < 0 ? "-" : "") + "₹"
 /* ---------- Per-game board layout ----------
    s.layout maps tile index to {name, code, price, g} for cities and {name, code, region} for beaches. applyLayout writes
    it into TILES, so the rest of the code keeps reading TILES[i]. Games saved without a valid layout use the board in config.js. */
-/* Inland trios, coastal stacks (a beach plus the cities next to it) and the inland pair. A coastal region goes to a coastal
-   slot with the same number of cities: the bottom-left stack has three, so the three-city coastal region (Maharashtra) lands there. */
+/* Inland trios, coastal stacks (a beach plus the cities next to it) and the inland pair. Any region with enough cities can
+   go in a slot: one with beaches in a coastal slot, one without in an inland slot. */
 const TRIO_SLOTS = [[1,2,3], [9,10,12], [17,19,20]];
 const COAST_SLOTS = [{beach:4, cities:[5,6,7]}, {beach:13, cities:[14,15]}, {beach:21, cities:[22,23]}, {beach:29, cities:[30,31]}];
 const INLAND_PAIR_SLOTS = [[25,26]];
 const LAYOUT_SLOTS = [...TRIO_SLOTS.flat(), ...COAST_SLOTS.flatMap(c => [c.beach, ...c.cities]), ...INLAND_PAIR_SLOTS.flat()];
 const BASE_LAYOUT = Object.fromEntries(LAYOUT_SLOTS.map(i => { const t = TILES[i]; return [i, t.type === "city" ? {name:t.name, code:t.code, price:t.price, g:t.g} : {name:t.name, code:t.code, region:t.region}]; }));
 const shuffled = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--){ const j = Math.floor(Math.random()*(k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+/* Picks n of a region's cities at random. The first one, its star, is in STAR_CHANCE of the time. */
+function pickCities(r, n){
+  const [star, ...rest] = r.cities;
+  return rest.length < n || Math.random() < STAR_CHANCE ? [star, ...shuffled(rest).slice(0, n - 1)] : shuffled(rest).slice(0, n);
+}
+/* Deals PRICE_LIST out to the cities on this board: {code: price}. Each city's score mixes its place from smallest to
+   biggest with luck (PRICE_SURPRISE). The lowest score gets the lowest price on the list, and so on up. */
+function dealPrices(cities){
+  const bySize = shuffled(cities).sort((a, b) => a[2] - b[2]), last = cities.length - 1, list = PRICE_LIST.slice().sort((a, b) => a - b);
+  const order = bySize.map((c, k) => ({code:c[1], score:(1 - PRICE_SURPRISE)*k/last + PRICE_SURPRISE*Math.random()})).sort((a, b) => a.score - b.score);
+  const cheap = new Set(shuffled(cities).slice(0, Math.floor(Math.random()*(BARGAINS.max + 1))).map(c => c[1]));   // this game's bargains
+  const out = {};
+  order.forEach((o, k) => {
+    let p = list[k]*(1 + (Math.random()*2 - 1)*PRICE_JITTER);
+    if (cheap.has(o.code)) p *= BARGAINS.from + Math.random()*(BARGAINS.to - BARGAINS.from);
+    out[o.code] = Math.max(40, Math.round(p/10)*10);
+  });
+  return out;
+}
+/* A new board: picks a region for every slot (no region twice), then its cities and beach, then the prices */
 function makeLayout(){
-  const trios = shuffled(REGIONS.filter(r => r.cities.length === 3 && !r.beach)), inland = shuffled(REGIONS.filter(r => r.cities.length === 2 && !r.beach));
-  const coastBy = n => shuffled(REGIONS.filter(r => r.beach && r.cities.length === n)), slotsBy = n => COAST_SLOTS.filter(c => c.cities.length === n);
-  const sizes = [...new Set(COAST_SLOTS.map(c => c.cities.length))], coastFits = sizes.every(n => coastBy(n).length === slotsBy(n).length) && REGIONS.filter(r => r.beach).length === COAST_SLOTS.length;
-  if (trios.length !== TRIO_SLOTS.length || !coastFits || inland.length !== INLAND_PAIR_SLOTS.length){ console.warn("REGIONS don't fit the board. Using the default board."); return null; }
-  const L = {}, jitter = p => Math.max(40, Math.round(p*(1 + (Math.random()*2 - 1)*PRICE_JITTER)/10)*10);
-  const put = (slots, r) => shuffled(r.cities).forEach((c, k) => { L[slots[k]] = {name:c[0], code:c[1], price:jitter(c[2]), g:r.id}; });
-  trios.forEach((r, k) => put(TRIO_SLOTS[k], r));
-  sizes.forEach(n => { const slots = slotsBy(n); coastBy(n).forEach((r, k) => { put(slots[k].cities, r); L[slots[k].beach] = {name:r.beach[0], code:r.beach[1], region:r.id}; }); });
-  inland.forEach((r, k) => put(INLAND_PAIR_SLOTS[k], r));
+  const slots = [...COAST_SLOTS, ...TRIO_SLOTS.map(cities => ({cities})), ...INLAND_PAIR_SLOTS.map(cities => ({cities}))];
+  const free = shuffled(REGIONS), L = {}, all = [];
+  /* the biggest slots choose first, so a region with only two cities can't be left for a three-city slot */
+  for (const slot of slots.sort((a, b) => b.cities.length - a.cities.length)){
+    const k = free.findIndex(r => !!(r.beaches && r.beaches.length) === (slot.beach != null) && r.cities.length >= slot.cities.length);
+    if (k < 0){ console.warn("REGIONS don't fill the board. Using the default board."); return null; }
+    const r = free.splice(k, 1)[0], cities = shuffled(pickCities(r, slot.cities.length));
+    cities.forEach((c, j) => { L[slot.cities[j]] = {name:c[0], code:c[1], g:r.id}; }); all.push(...cities);
+    if (slot.beach != null){ const b = shuffled(r.beaches)[0]; L[slot.beach] = {name:b[0], code:b[1], region:r.id}; }
+  }
+  if (PRICE_LIST.length !== all.length){ console.warn("PRICE_LIST needs " + all.length + " prices, one per city. Using the default board."); return null; }
+  const dealt = dealPrices(all);
+  Object.values(L).forEach(t => { if (t.g) t.price = dealt[t.code]; });
   return L;
+}
+/* The regions on this game's board, in tile order */
+function boardRegions(){ return [...new Set(TILES.filter(t => t.g).map(t => t.g))]; }
+/* Gives the regions on the board eight different colors (GROUPS). It depends only on the board, so every device agrees. */
+function setGroupColors(){
+  const left = new Set(Object.keys(SET_COLORS)), waiting = [], give = (id, c) => { left.delete(c); Object.assign(GROUPS[id], SET_COLORS[c]); };
+  boardRegions().forEach(id => { const want = region(id).color; if (left.has(want)) give(id, want); else waiting.push(id); });
+  waiting.forEach(id => { const c = [...left][0]; if (c) give(id, c); });
 }
 function applyLayout(layout){
   const ok = layout && !Array.isArray(layout) && LAYOUT_SLOTS.every(i => layout[i] && (!layout[i].g || GROUPS[layout[i].g]));
   const L = ok ? layout : BASE_LAYOUT; LAYOUT_SLOTS.forEach(i => Object.assign(TILES[i], L[i]));
+  setGroupColors();
 }
+/* The name of level l in tile i's city: like LEVEL_NAMES, but the top level is a Palace in the PALACES cities */
+function levelName(l, i){ return l === 5 && TILES[i] && PALACES[TILES[i].code] ? "Palace" : LEVEL_NAMES[l]; }
 function upgCost(t, lvl){ return lvl === 1 ? t.price : Math.round(t.price * (lvl === 5 ? 1 : 0.5)); }
 function costRange(t, from, to){ let c = 0; for (let l = from+1; l <= to; l++) c += upgCost(t, l); return c; }
 function tileValue(i, st){ const t = TILES[i]; if (t.type === "beach") return t.price; return costRange(t, 0, st.l); }
@@ -85,7 +120,7 @@ function say(s, m){ s.log.push(m); if (s.log.length > 40) s.log.splice(0, s.log.
 function stepCap(s, cur){ return rules(s).directBuild ? 5 : cur + 1; }
 function buildCap(p){ return p.laps == null || p.laps >= 1 ? 5 : FIRST_LAP_MAX_LEVEL; }   // saves from before laps existed count as past lap 1
 function passStart(s, p){ const b = rules(s).lapBonus; p.cash += b; p.laps = (p.laps || 0) + 1; say(s, b ? `${p.name} passed Start and collected ${money(b)}.` : `${p.name} passed Start.`);
-  if (p.laps === 1 && FIRST_LAP_MAX_LEVEL < 5) say(s, `${p.name} finished the first lap. ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]} and Hotels are unlocked.`); }
+  if (p.laps === 1 && FIRST_LAP_MAX_LEVEL < 5) say(s, `${p.name} finished the first lap. ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]}, Hotels and Palaces are unlocked.`); }
 function upgradeOptions(s, p, i){
   const t = TILES[i], st = s.own[i], opts = []; if (!st || t.type !== "city") return opts; const cap = Math.min(buildCap(p), stepCap(s, st.l));
   if (st.l < 4){ for (let l = st.l+1; l <= Math.min(4, cap); l++){ const c = costRange(t, st.l, l); if (c <= p.cash) opts.push({to:l, cost:c}); } }
@@ -164,17 +199,23 @@ function checkWin(s){
   if (alive.length <= 1){ win(s, alive[0], "Last tycoon standing"); return; }
   const R = rules(s);
   for (const p of alive){
-    if (R.tripleMonopoly && Object.keys(GROUPS).filter(g => groupComplete(s, p.id, g)).length >= 3) return win(s, p, "Triple Monopoly, three full color sets");
+    if (R.tripleMonopoly && boardRegions().filter(g => groupComplete(s, p.id, g)).length >= 3) return win(s, p, "Triple Monopoly, three full color sets");
     if (R.beachMonopoly && owned(s, p.id).filter(i => TILES[i].type === "beach").length === 4) return win(s, p, "Beach Monopoly, all four beaches");
     if (R.lineMonopoly) for (const side of SIDES) if (side.every(i => s.own[i] && s.own[i].o === p.id)) return win(s, p, "Line Monopoly, every city on one side of the board");
   }
 }
+/* Escape card: used by itself when a stranded player's turn starts, so they roll as normal. s.freed lets the prompt say so. */
+function useEscapeCard(s, p){
+  if (!p.jail || !p.passes) return;
+  p.passes--; p.jail = 0; s.freed = p.id; say(s, `${p.name}'s escape card got them off Lost Island.`);
+}
 function nextTurn(s){
-  s.doubles = 0; s.extra = false; const n = s.players.length; let i = s.turn;
+  s.doubles = 0; s.extra = false; s.freed = null; const n = s.players.length; let i = s.turn;
   for (let k = 0; k < n; k++){ i = (i + 1) % n; if (!s.players[i].bankrupt) break; }
   const f = s.first || 0, rel = j => (j - f + n) % n;   // seats counted from whoever went first, so a round ends when play gets back to them
   if (rel(i) <= rel(s.turn)){ s.round = (s.round||1) + 1; endEvents(s); if (timeUp(s)) return endOnTime(s); }
   s.turn = i; const p = s.players[i]; s.phase = p.flight ? "fly" : "roll"; s.pending = null;
+  useEscapeCard(s, p);
 }
 /* Play time: once it runs out, the round in progress finishes and the richest tycoon (cash plus property) wins */
 function timeUp(s){ return !!s.endsAt && Date.now() >= s.endsAt; }
@@ -221,8 +262,8 @@ function offerUpgradeOrFinish(s, p, i){
    s.notice is shown as a toast to that player (main.js) once the walk is over. */
 function noBuildNotice(s, p, i){
   const t = TILES[i], st = s.own[i]; if (!st) return; let you, log;
-  if (st.l >= 5){ you = `${t.name} is already a Hotel.`; log = `${p.name}'s ${t.name} is already a Hotel.`; }
-  else if (buildCap(p) <= st.l){ const next = LEVEL_NAMES[st.l + 1]; you = `${next} in ${t.name} unlocks after your first lap.`; log = `${p.name} can't build ${next} in ${t.name} before finishing the first lap.`; }
+  if (st.l >= 5){ you = `${t.name} already has a ${levelName(5, i)}.`; log = `${p.name}'s ${t.name} already has a ${levelName(5, i)}.`; }
+  else if (buildCap(p) <= st.l){ const next = levelName(st.l + 1, i); you = `${next} in ${t.name} unlocks after your first lap.`; log = `${p.name} can't build ${next} in ${t.name} before finishing the first lap.`; }
   else { you = `Not enough money to build in ${t.name}.`; log = `${p.name} can't afford to build in ${t.name}.`; }
   say(s, log); s.noticeSeq = (s.noticeSeq || 0) + 1; s.notice = {pid:p.id, msg:you, seq:s.noticeSeq};
 }
@@ -235,7 +276,7 @@ function shielded(s, p, what){ if (!p || !p.shield) return false; p.shield--; sa
 /* Cities p can grow by one level for free (first lap rule applies) */
 function freeBuildOptions(s, p){ const cap = buildCap(p); return owned(s, p.id).filter(i => TILES[i].type === "city" && s.own[i].l < 5 && s.own[i].l + 1 <= cap); }
 /* Rival cities p can force-buy at their normal value. Hotels and beaches are safe. */
-/* A player with a Shield is off limits: rivals can't pick their cities for Force sale, Demolition or Earthquake.
+/* A player with a Shield is off limits: rivals can't pick their cities for Force sale, Demolition, Earthquake or Blackout.
    safe(s, o) is true for such a player. (Their Shield stays for the next rent or setback.) */
 const safe = (s, o) => !!(o && o.shield > 0);
 function forceSaleOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return st.o !== p.id && o && !o.bankrupt && !safe(s, o) && (TILES[i].type === "city" && st.l < 5) && tileValue(i, st) <= p.cash; }); }
@@ -252,7 +293,9 @@ function giftTargets(s, p){ return s.players.filter(o => o.id !== p.id && !o.ban
 function quakeOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && st.l < 5; }); }
 /* The Grand Expo is a carnival of its own, so it can only go to a city of yours that doesn't already host a festival */
 function expoOptions(s, p){ return owned(s, p.id).filter(i => TILES[i].type === "city" && !(s.festivals || []).includes(i)); }
-const CHANCE_PICKS = {freebuild:freeBuildOptions, forcebuy:forceSaleOptions, demolish:demolishOptions, gift:giftOptions, quake:quakeOptions};
+/* Rival cities the Blackout card can cut the power in: any level, Hotels and Palaces too, but not one that is already dark (beaches are safe) */
+function blackoutOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && !(s.blackouts && s.blackouts[i]); }); }
+const CHANCE_PICKS = {freebuild:freeBuildOptions, forcebuy:forceSaleOptions, demolish:demolishOptions, gift:giftOptions, quake:quakeOptions, blackout:blackoutOptions};
 function chanceOptions(s, p, k){ return CHANCE_PICKS[k] ? CHANCE_PICKS[k](s, p) : []; }
 /* Picks a Chance card, by weight (CARDS in config.js: weight 1 by default; give a card a weight to make it rarer or more common) */
 function pickCard(){
@@ -260,8 +303,13 @@ function pickCard(){
   for (const c of CARDS){ x -= c.weight ?? 1; if (x < 0) return c; }
   return CARDS[CARDS.length - 1];
 }
-/* Big earthquake: any owned property of a player still in the game, a Hotel or a beach included, even the drawer's own */
+/* Big earthquake and Meteor shower: any owned property of a player still in the game, a Hotel or a beach included, even the drawer's own */
 function megaQuakeTargets(s){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = st && byId(s, st.o); return o && !o.bankrupt; }); }
+/* Draws one of these properties at random, by DISASTER_TICKETS: the drawer's (p's) own are less likely */
+function drawDisaster(s, p, hits){
+  const tickets = hits.flatMap(i => Array(s.own[i].o === p.id ? DISASTER_TICKETS.own : DISASTER_TICKETS.rival).fill(i));
+  return tickets[fairRandom(tickets.length)];
+}
 function drawCard(s, p){
   const c = pickCard(), until = (s.round || 1) + EVENT_ROUNDS;
   s.cardSeq = (s.cardSeq||0) + 1; s.card = {id:c.id, kind:c.kind, title:c.title, text:c.text, pid:p.id, seq:s.cardSeq};
@@ -278,29 +326,41 @@ function drawCard(s, p){
     case "bday": s.players.forEach(o => { if (o !== p && !o.bankrupt) txn(s, o.id, p.id, pay(s, o, p, 30)); }); return finish(s);
     case "jail": if (!shielded(s, p, "trip to Lost Island")) sendJail(s, p, "chase"); return finish(s);
     case "megaquake": {   // nobody chooses: a random property is wiped out, buildings and all; a Shield can't stop nature
-      const hits = megaQuakeTargets(s);
+      const hits = megaQuakeTargets(s), mine = i => s.own[i].o === p.id;
       if (!hits.length){ say(s, "The ground shakes, but nobody owns anything yet."); return finish(s); }
-      const i = hits[fairRandom(hits.length)], owner = byId(s, s.own[i].o), what = LEVEL_NAMES[s.own[i].l] || "property";
+      /* with no rival property, the drawer's own would be hit every time, so nothing falls */
+      if (hits.every(mine)){ say(s, "The ground shakes, but nothing falls."); return finish(s); }
+      const i = drawDisaster(s, p, hits), owner = byId(s, s.own[i].o), what = levelName(s.own[i].l, i) || "property";
       delete s.own[i]; if (s.expo === i) s.expo = null;
       s.quakeSeq = (s.quakeSeq || 0) + 1; s.bigQuake = {tile:i, seq:s.quakeSeq};   // the board shakes and the building falls once the card closes
       say(s, `A big earthquake flattened ${owner.name}'s ${TILES[i].type === "beach" ? "resort on" : what + " in"} ${TILES[i].name}. It is up for sale again.`);
       return finish(s);
     }
+    case "meteor": {   // METEORS.count different properties drop one level; like the Big earthquake, a Shield can't stop it
+      let hits = megaQuakeTargets(s);
+      if (!hits.length || hits.every(i => s.own[i].o === p.id)){ say(s, "The meteors burned up in the sky. Nothing was hit."); return finish(s); }
+      const tiles = [], news = [];
+      while (hits.length && tiles.length < METEORS.count){
+        const i = drawDisaster(s, p, hits), st = s.own[i]; hits = hits.filter(h => h !== i);
+        const gone = TILES[i].type === "beach" || st.l <= 1; tiles.push({i, gone});
+        news.push(`${byId(s, st.o).name}'s ${TILES[i].name} (${gone ? "wiped out" : "now " + levelName(st.l - 1, i)})`);
+      }
+      tiles.forEach(({i, gone}) => { if (!gone){ s.own[i].l--; return; } delete s.own[i]; if (s.expo === i) s.expo = null; });
+      s.meteorSeq = (s.meteorSeq || 0) + 1; s.meteors = {tiles, seq:s.meteorSeq};   // the board plays the shower once the card closes
+      say(s, `Meteors hit ${news.join(", ")}.`);
+      return finish(s);
+    }
     case "quake":   // the drawer picks a rival city to wipe out (see the "quake" action)
       if (quakeOptions(s, p).length){ s.phase = "act"; s.pending = {k:"quake"}; return; }
       say(s, shieldNote(s, p) || "The ground shook, but no rival city could fall."); return finish(s);
-    case "blackout": {
-      const hit = Object.keys(s.own).map(Number).filter(i => TILES[i].type === "city" && !(s.blackouts && s.blackouts[i]));
-      if (!hit.length){ say(s, "The power grid held. No city went dark."); return finish(s); }
-      const i = pickOne(hit), owner = byId(s, s.own[i].o);
-      if (!shielded(s, owner, `blackout in ${TILES[i].name}`)){ s.blackouts = s.blackouts || {}; s.blackouts[i] = until; say(s, `Blackout in ${TILES[i].name}. No rent there for ${EVENT_ROUNDS} rounds.`); }
-      return finish(s);
-    }
+    case "blackout":   // the drawer picks a rival city to leave without power (see the "blackout" action)
+      if (blackoutOptions(s, p).length){ s.phase = "act"; s.pending = {k:"blackout"}; return; }
+      say(s, shieldNote(s, p) || "The power grid held. No rival city could go dark."); return finish(s);
     case "fine": if (!shielded(s, p, "fine") && !charge(s, p, null, 100, "fine", `${p.name} paid a ${money(100)} fine.`)) return; return finish(s);
     case "back": { if (shielded(s, p, "wrong exit")) return finish(s); cardWalk(s, p, -3); return resolve(s, p); }
     case "epidemic": {
       const gs = [...new Set(Object.keys(s.own).map(Number).filter(i => TILES[i].type === "city").map(i => TILES[i].g))];
-      const g = pickOne(gs.length ? gs : Object.keys(GROUPS)); s.epidemics = s.epidemics || {}; s.epidemics[g] = until;
+      const g = pickOne(gs.length ? gs : boardRegions()); s.epidemics = s.epidemics || {}; s.epidemics[g] = until;
       say(s, `Epidemic in ${regionCities(g)}. Rent there is halved for ${EVENT_ROUNDS} rounds.`); return finish(s);
     }
     case "forcesale":
@@ -372,6 +432,7 @@ function act(s0, a){
   switch (a.t){
     case "roll": {
       if (s.phase !== "roll") return E("It's not time to roll.");
+      useEscapeCard(s, p); s.freed = null;   // a game saved before escape cards were automatic may still hold one here
       const d1 = rnd6(), d2 = rnd6(), dbl = d1 === d2;
       s.dice = [d1, d2]; s.rollId = (s.rollId||0) + 1; s.roller = p.id; recordRoll(s, p, d1, d2, a.by);
       if (p.jail > 0){
@@ -394,9 +455,6 @@ function act(s0, a){
       if (s.phase !== "roll" || !p.jail) return E("You're not on Lost Island.");
       if (p.cash < BAIL) return E("Not enough cash for bail.");
       p.cash -= BAIL; p.jail = 0; say(s, `${p.name} paid ${money(BAIL)} for a boat off Lost Island.`); break;
-    case "pass":
-      if (s.phase !== "roll" || !p.jail || !p.passes) return E("No pass to use.");
-      p.passes--; p.jail = 0; say(s, `${p.name} used a rescue boat pass.`); break;
     case "fly": {
       if (s.phase !== "fly") return E("You can't fly now.");
       const to = a.tile; if (!(to >= 0 && to < N) || to === 24 || to === 8) return E("Pick a different tile.");   // no flights to the Airport itself or to Lost Island
@@ -413,14 +471,14 @@ function act(s0, a){
       const cost = t.type === "city" ? costRange(t, 0, to) : t.price;
       if (p.cash < cost) return E("Not enough cash.");
       p.cash -= cost; s.own[i] = {o:p.id, l:to}; txn(s, p.id, null, cost);
-      say(s, `${p.name} bought ${t.name}${to > 1 ? " with " + LEVEL_NAMES[to] : ""} for ${money(cost)}.`);
+      say(s, `${p.name} bought ${t.name}${to > 1 ? " with " + levelName(to, i) : ""} for ${money(cost)}.`);
       finish(s); break;
     }
     case "upgrade": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "upgrade") return E("Nothing to build.");
       const i = s.pending.tile, opt = upgradeOptions(s, p, i).find(o => o.to === a.to);
       if (!opt) return E("You can't build that.");
-      p.cash -= opt.cost; s.own[i].l = opt.to; txn(s, p.id, null, opt.cost); say(s, `${p.name} built ${opt.to === 5 ? "a Hotel" : "up to " + LEVEL_NAMES[opt.to]} in ${TILES[i].name} for ${money(opt.cost)}.`);
+      p.cash -= opt.cost; s.own[i].l = opt.to; txn(s, p.id, null, opt.cost); say(s, `${p.name} built ${opt.to === 5 ? "a " + levelName(5, i) : "up to " + LEVEL_NAMES[opt.to]} in ${TILES[i].name} for ${money(opt.cost)}.`);
       finish(s); break;
     }
     case "takeover": {
@@ -440,11 +498,11 @@ function act(s0, a){
       if (s.phase !== "act" || !s.pending || s.pending.k !== "freebuild") return E("Nothing to build.");
       if (!freeBuildOptions(s, p).includes(a.tile)) return E("Pick one of your cities that can grow.");
       const st = s.own[a.tile]; st.l++;
-      say(s, `${p.name} built ${st.l === 5 ? "a Hotel" : "up to " + LEVEL_NAMES[st.l]} in ${TILES[a.tile].name} for free.`); finish(s); break;
+      say(s, `${p.name} built ${st.l === 5 ? "a " + levelName(5, a.tile) : "up to " + LEVEL_NAMES[st.l]} in ${TILES[a.tile].name} for free.`); finish(s); break;
     }
     case "quake": {   // Earthquake: the city is destroyed and goes back to the market, buildings and all
       if (s.phase !== "act" || !s.pending || s.pending.k !== "quake") return E("Nothing to shake.");
-      if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!quakeOptions(s, p).includes(a.tile)) return E("Pick a rival city that isn't a Hotel.");
+      if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!quakeOptions(s, p).includes(a.tile)) return E("Pick a rival city that isn't a Hotel or Palace.");
       const st = s.own[a.tile], owner = byId(s, st.o);
       if (!shielded(s, owner, `earthquake in ${TILES[a.tile].name}`)){ delete s.own[a.tile]; if (s.expo === a.tile) s.expo = null;
         say(s, `An earthquake wiped out ${owner.name}'s ${TILES[a.tile].name}. The land is up for sale again.`); }
@@ -453,16 +511,23 @@ function act(s0, a){
     case "demolish": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "demolish") return E("Nothing to knock down.");
       if (s.own[a.tile] && safe(s, byId(s, s.own[a.tile].o)) && s.own[a.tile].o !== p.id) return E("That city is safe behind a Shield."); if (!demolishOptions(s, p).includes(a.tile)) return E("Pick a rival city with a building.");
-      const st = s.own[a.tile], owner = byId(s, st.o), was = LEVEL_NAMES[st.l];
+      const st = s.own[a.tile], owner = byId(s, st.o), was = levelName(st.l, a.tile);
       if (!shielded(s, owner, `demolition in ${TILES[a.tile].name}`)){ st.l--; say(s, `${p.name} knocked down ${owner.name}'s ${was} in ${TILES[a.tile].name}. It is now ${LEVEL_NAMES[st.l]}.`); }
       finish(s); break;
+    }
+    case "blackout": {   // Blackout: the city collects no rent until its last round has passed (cityRent, endEvents)
+      if (s.phase !== "act" || !s.pending || s.pending.k !== "blackout") return E("No power to cut.");
+      if (s.own[a.tile] && s.own[a.tile].o !== p.id && safe(s, byId(s, s.own[a.tile].o))) return E("That city is safe behind a Shield.");
+      if (!blackoutOptions(s, p).includes(a.tile)) return E("Pick a rival city that still has power.");
+      const owner = byId(s, s.own[a.tile].o); s.blackouts = s.blackouts || {}; s.blackouts[a.tile] = (s.round || 1) + EVENT_ROUNDS;
+      say(s, `${p.name} cut the power in ${owner.name}'s ${TILES[a.tile].name}. No rent there for ${EVENT_ROUNDS} rounds.`); finish(s); break;
     }
     case "gift": {   // a.tile: one of your cities, a.to: who gets it (if missing, a random rival)
       if (s.phase !== "act" || !s.pending || s.pending.k !== "gift") return E("Nothing to give away.");
       if (!giftOptions(s, p).includes(a.tile)) return E("Pick one of your cities.");
       const rivals = giftTargets(s, p), to = rivals.find(o => o.id === a.to) || (a.to ? null : pickOne(rivals));
       if (!to) return E("Pick another player.");
-      s.own[a.tile].o = to.id; say(s, `${p.name} gave ${TILES[a.tile].name} (${LEVEL_NAMES[s.own[a.tile].l]}) to ${to.name}.`); finish(s); break;
+      s.own[a.tile].o = to.id; say(s, `${p.name} gave ${TILES[a.tile].name} (${levelName(s.own[a.tile].l, a.tile)}) to ${to.name}.`); finish(s); break;
     }
     case "forcebuy": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "forcebuy") return E("Nothing to buy.");
@@ -504,7 +569,7 @@ function act(s0, a){
 }
 function botAction(s){
   const p = s.players[s.turn];
-  if (s.phase === "roll"){ if (p.jail){ if (p.passes) return {t:"pass"}; if (p.cash > 500) return {t:"bail"}; } return {t:"roll"}; }
+  if (s.phase === "roll"){ if (p.jail && !p.passes && p.cash > 500) return {t:"bail"}; return {t:"roll"}; }
   if (s.phase === "fly"){
     let best = null, score = -1;
     TILES.forEach((t, i) => { if (i === 24 || i === 8) return; if ((t.type === "city" || t.type === "beach") && !s.own[i] && t.price <= p.cash - 150 && t.price > score){ score = t.price; best = i; } });
@@ -527,6 +592,7 @@ function botAction(s){
     if (k === "gift"){ const o = giftOptions(s, p).sort((a, b) => tileValue(a, s.own[a]) - tileValue(b, s.own[b])), r = giftTargets(s, p).sort((a, b) => a.cash - b.cash);
       return o.length && r.length ? {t:"gift", tile:o[0], to:r[0].id} : {t:"skip"}; }
     if (k === "quake"){ const o = quakeOptions(s, p).sort((a, b) => tileValue(b, s.own[b]) - tileValue(a, s.own[a])); return o.length ? {t:"quake", tile:o[0]} : {t:"skip"}; }
+    if (k === "blackout"){ const o = blackoutOptions(s, p).sort((a, b) => rentOf(s, b) - rentOf(s, a)); return o.length ? {t:"blackout", tile:o[0]} : {t:"skip"}; }
     if (k === "demolish"){ const o = demolishOptions(s, p).sort((a, b) => rentOf(s, b) - rentOf(s, a)); return o.length ? {t:"demolish", tile:o[0]} : {t:"skip"}; }
     if (k === "forcebuy"){ const all = forceSaleOptions(s, p); if (!all.length) return {t:"skip"};
       const o = all.filter(j => tileValue(j, s.own[j]) <= p.cash - 300).sort((a, b) => rentOf(s, b) - rentOf(s, a));

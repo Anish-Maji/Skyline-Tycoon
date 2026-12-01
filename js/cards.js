@@ -89,6 +89,16 @@ const CARD_ART = {
     [[x + 34, y - 30, 7], [x + 50, y - 4, 5], [x + 26, y + 12, 6], [x + 58, y - 44, 4]].forEach(([a, b, r]) => { cRound(c, a - r, b - r, r*2, r*2, 1); cFill(c, "#b8c2c9", INK, 2); });   // rubble
     c.strokeStyle = INK; c.lineWidth = 3; [[-84, -56], [-84, -40], [70, -70], [70, -54]].forEach(([dx, dy]) => { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + 14, y + dy - 6); c.stroke(); });   // shake lines
   },
+  meteor(c, x, y){
+    cRound(c, x - 90, y - 60, 180, 120, 10); cFill(c, "#241f4a");   // night sky
+    [[-76, -44], [-52, -20], [-20, -50], [-70, 4], [10, -36], [74, 10], [60, -10]].forEach(([a, b], k) => cCircle(c, x + a, y + b, k % 2 ? 1.600 : 2.400, "#fff3b0"));
+    [[-62, 26, 24, 34], [-34, 14, 26, 46], [34, 30, 24, 30], [60, 18, 22, 42]].forEach(([a, b, w, h]) => { c.fillStyle = "#3a3468"; c.fillRect(x + a, y + b, w, h); c.fillStyle = "#ffd77a"; for (let r = 0; r < h/13 - 1; r++) for (let k = 0; k < 2; k++) c.fillRect(x + a + 5 + k*9, y + b + 6 + r*12, 5, 6); });
+    cPoly(c, [[x + 84, y - 60], [x + 4, y + 22], [x - 20, y + 2], [x + 56, y - 60]], "#f0582f"); cPoly(c, [[x + 72, y - 60], [x, y + 16], [x - 14, y + 4], [x + 62, y - 60]], "#ffb347");   // fire trail
+    cCircle(c, x - 8, y + 10, 20, "#ffd23f"); cCircle(c, x - 8, y + 10, 16, "#8a5a34", INK, 3);
+    cCircle(c, x - 13, y + 6, 4, "#5f3b20"); cCircle(c, x - 2, y + 13, 3, "#5f3b20"); cCircle(c, x - 9, y + 18, 2, "#5f3b20");
+    cPoly(c, [[x + 46, y - 58], [x + 28, y - 40], [x + 24, y - 44], [x + 38, y - 58]], "#ffb347"); cCircle(c, x + 26, y - 42, 5, "#8a5a34", INK, 2);
+    cPoly(c, [[x - 24, y - 58], [x - 52, y - 30], [x - 56, y - 34], [x - 32, y - 58]], "#ffb347"); cCircle(c, x - 54, y - 32, 5, "#8a5a34", INK, 2);
+  },
   blackout(c, x, y){
     cRound(c, x - 90, y - 60, 180, 120, 10); cFill(c, "#1f2a44");
     cCircle(c, x + 56, y - 34, 16, "#fff3b0"); cCircle(c, x + 64, y - 40, 14, "#1f2a44");
@@ -156,6 +166,20 @@ const CARD_ART = {
     c.restore();
   }
 };
+
+/* ---------- Small icons for what a player holds ----------
+   Shown under each player's corner panel until used (renderHeld in main.js). n(p) is how many player p has.
+   "does" is the explanation shown when you point at or tap the icon. svg is drawn on a 40 x 40 square. */
+const HELD_ICONS = [
+  {id:"shield", name:"Shield", does:"covers the next rent, or blocks the next setback", n:p => p.shield || 0,
+   svg:`<path d="M20 4 33 8.500Q34 26 20 36 6 26 7 8.500Z" fill="#2f7fe0"/><path d="M20 8 29.500 11.300Q30 24 20 31.500 10 24 10.500 11.300Z" fill="#6fb2ff"/><path d="m20 12 2 4.600 5 .5-3.800 3.300 1.200 4.900L20 22.700l-4.400 2.600 1.200-4.900-3.800-3.300 5-.5z" fill="#ffd23f"/>`},
+  {id:"pass", name:"Escape card", does:"gets you off Lost Island by itself", n:p => p.passes || 0,
+   svg:`<circle cx="20" cy="20" r="11" fill="none" stroke="#fff" stroke-width="8"/><circle cx="20" cy="20" r="11" fill="none" stroke="#f0582f" stroke-width="8" stroke-dasharray="8.640 8.640" stroke-dashoffset="4.320"/><circle cx="20" cy="20" r="15.300" fill="none" stroke="#8a3417" stroke-width="1.400"/><circle cx="20" cy="20" r="6.700" fill="none" stroke="#8a3417" stroke-width="1.400"/>`},
+  {id:"taxfree", name:"Tax exemption", does:"waives the next tax bill", n:p => p.taxFree ? 1 : 0,
+   svg:`<path d="M9 4h17l6 6v26H9z" fill="#fff" stroke="#5d6b74" stroke-width="1.600" stroke-linejoin="round"/><path d="m14 23 9-11" stroke="#1c2a33" stroke-width="2.400" stroke-linecap="round"/><circle cx="14.500" cy="13.500" r="2.200" fill="none" stroke="#1c2a33" stroke-width="2"/><circle cx="22.500" cy="21.500" r="2.200" fill="none" stroke="#1c2a33" stroke-width="2"/><circle cx="28" cy="30" r="8" fill="#23915a"/><path d="m24 30 3 3 5-6" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>`},
+  {id:"flight", name:"Flight", does:"fly to any tile next turn", n:p => p.flight ? 1 : 0,
+   svg:`<circle cx="20" cy="20" r="16" fill="#3fb0de"/><g transform="rotate(45 20 20)" fill="#fff"><path d="M20 6q2.600 2 2.600 6v4l10 7v3l-10-3v6l3.400 3v2L20 32.500 14 34v-2l3.400-3v-6l-10 3v-3l10-7v-4q0-4 2.600-6z"/></g>`}
+];
 
 /* Returns a canvas (or <img> from ASSETS.cards) with the art for card id, on a soft background in the kind color */
 function chanceArt(id, kindColor){

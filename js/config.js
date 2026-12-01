@@ -27,6 +27,31 @@ const DEFAULT_SETTINGS = {playTime:60, startCash:START_CASH, lapBonus:GO_BONUS, 
 const SETTING_RANGES = {startCash:{min:200, max:10000, step:100}, lapBonus:{min:0, max:2000, step:50}, festivals:{min:0, max:10, step:1}};
 const PLAY_TIMES = [20, 60, 120, 0];
 const LEVEL_NAMES = ["", "Land", "House 1", "House 2", "House 3", "Hotel"];
+/* Cities whose top building is a Palace instead of a Hotel, by city code. It costs, earns and is protected exactly like a
+   Hotel; only the building and its name differ. style is the design (palace() in render.js): "lake", "fort", "tiers" or
+   "domes". wall is the wall color (domes and flags take the owner's color); window is optional.
+   Remove a line to go back to a Hotel, or add a city, e.g. CCU:{style:"domes", wall:"#f4f1ec"}. */
+const PALACES = {
+  UDR: {style:"lake",  wall:"#f3eee2", window:"#4b6f8f"},   // Udaipur: white, in the water
+  JSA: {style:"fort",  wall:"#dfae5b"},                     // Jaisalmer: golden sandstone
+  JAI: {style:"tiers", wall:"#e08a78", window:"#8a3f3c"},   // Jaipur: pink
+  LKO: {style:"domes", wall:"#ead6a4"},                     // Lucknow: warm cream
+  HYD: {style:"domes", wall:"#b9d3c8", window:"#3f5f5a"},   // Hyderabad: pale green
+  JDH: {style:"fort",  wall:"#d39a72"},                     // Jodhpur
+  BKB: {style:"fort",  wall:"#c8735a"},                     // Bikaner
+  GWL: {style:"fort",  wall:"#d8bd8a"},                     // Gwalior
+  KTU: {style:"lake",  wall:"#f0e3cf", window:"#6b5a7f"},   // Kota
+  MYQ: {style:"domes", wall:"#e9dcc3", window:"#8a3f3c"},   // Mysuru
+  PTA: {style:"tiers", wall:"#e3c08f"},                     // Patiala
+  AGR: {style:"fort",  wall:"#bf6a4e"},                     // Agra
+  BDQ: {style:"domes", wall:"#dcae86"},                     // Vadodara
+  IDR: {style:"tiers", wall:"#efe0bd", window:"#6f5a3f"},   // Indore
+  BHO: {style:"lake",  wall:"#f2d9cf", window:"#7f4b4b"},   // Bhopal
+  IXA: {style:"lake",  wall:"#f6f4ee", window:"#4f7f6b"},   // Agartala
+  KLH: {style:"domes", wall:"#b9b3a6", window:"#4b4b5f"},   // Kolhapur
+  IXM: {style:"domes", wall:"#f0d9a0", window:"#8a5a3c"},   // Madurai
+  BHJ: {style:"tiers", wall:"#d9b48f"}                      // Bhuj
+};
 /* The game's public claude.ai link. Invites send friends here with the room code. */
 const SHARE_URL = "https://claude.ai/artifact/3iTp5tUrE5zy2dEtF1kwVr";
 /* Online rooms on your own site (Vercel): paste the web app config from the Firebase console here.
@@ -42,48 +67,85 @@ const FIREBASE_CONFIG = {
 };
 const PCOLORS = ["#e5484d", "#2f7fe0", "#e9a514", "#25a86a"];
 /* ================= REGIONS =================
-   Each side of the board is two stacks of three tiles:
-     an inland trio  (three cities, tiles 1-2-3, 9-10-12, 17-19-20)
-     a coastal stack (a beach plus its cities: beach 4 + 5-6-7 on the bottom-left, then 13 + 14-15, 21 + 22-23, 29 + 30-31).
+   This is the full list of places. It is much longer than the board: each new game picks 8 regions, then a few cities
+   (and one beach) from each, so every game has different cities. See makeLayout in engine.js.
+   The board has room for:
+     three inland trios (3 cities each, tiles 1-2-3, 9-10-12, 17-19-20) and one inland pair (25-26)
+     four coastal stacks, a beach plus its cities (beach 4 + 5-6-7, then 13 + 14-15, 21 + 22-23, 29 + 30-31)
      Chance is at 11, 18 and 27; the one tax tile is at 28.
-   The bottom-right side also has one inland pair (25-26) with no beach.
-   So keep: three regions with 3 cities, four regions with 2 cities and a beach, and one region with 2 cities and no beach.
-   A region is one color set. Its cities always sit together, and a coastal region's beach sits right beside its pair.
-   Each new game shuffles which trio and which coastal stack goes where, and the city order inside each.
-   Prices are in thousands of rupees. Houses cost half the land price each, a Hotel costs the land price. */
+   A region with beaches is coastal, one without is inland. One region is one color set, and its cities always sit together.
+   To add a city, add [name, code, price] to its region. Keep names to about 11 letters so they stay readable on a tile,
+   and give every city and beach its own 3-letter code (small screens show the code).
+   The first city in each region is its star: when the region is picked, it is on the board STAR_CHANCE of the time.
+   The price (in thousands of rupees) only says how big a city is next to the others. The real price is dealt from
+   PRICE_LIST each game. To add a region, give it at least 3 cities (2 is enough for a coastal one). */
 const REGIONS = [
-  {id:"east",        name:"East India", color:"#b07a58", tint:"#ead2bf", cities:[["Kolkata","CCU",300], ["Patna","PAT",90], ["Ranchi","RAN",70]]},
-  {id:"rajasthan",   name:"Rajasthan", color:"#f0832a", tint:"#f9d5b4", cities:[["Jaipur","JAI",180], ["Udaipur","UDR",120], ["Jaisalmer","JSA",90]]},
-  {id:"capital",     name:"the Capital Region", color:"#34507e", tint:"#c4cfe3", cities:[["Delhi","DEL",400], ["Gurugram","GGN",230], ["Lucknow","LKO",160]]},
-  {id:"maharashtra", name:"Maharashtra", color:"#d4468c", tint:"#f3c6dc", cities:[["Mumbai","BOM",450], ["Pune","PNQ",260], ["Nashik","ISK",170]], beach:["Juhu Beach","JUH"]},
-  {id:"tamilnadu",   name:"Tamil Nadu", color:"#1f9c8c", tint:"#bfe5df", cities:[["Chennai","MAA",290], ["Coimbatore","CBE",110]], beach:["Marina Beach","MAR"]},
-  {id:"kerala",      name:"Kerala", color:"#c9b11a", tint:"#efe6a8", cities:[["Kochi","COK",150], ["Trivandrum","TRV",130]], beach:["Kovalam Beach","KOV"]},
-  {id:"gujarat",     name:"Gujarat", color:"#3fb0de", tint:"#c6e7f5", cities:[["Ahmedabad","AMD",210], ["Surat","STV",130]], beach:["Mandvi Beach","MDV"]},
-  {id:"deccan",      name:"the Deccan", color:"#7c5cd6", tint:"#d8cdf4", cities:[["Bengaluru","BLR",420], ["Hyderabad","HYD",320]]}
+  /* inland */
+  {id:"capital",     name:"the Capital Region", color:"navy", cities:[["Delhi","DEL",400], ["Gurugram","GGN",230], ["Noida","NOI",220], ["Faridabad","FBD",140], ["Meerut","MRT",110]]},
+  {id:"up",          name:"Uttar Pradesh", color:"brown", cities:[["Lucknow","LKO",160], ["Agra","AGR",170], ["Varanasi","VNS",150], ["Kanpur","KNU",130], ["Prayagraj","PYJ",120]]},
+  {id:"rajasthan",   name:"Rajasthan", color:"orange", cities:[["Jaipur","JAI",180], ["Udaipur","UDR",120], ["Jaisalmer","JSA",90], ["Jodhpur","JDH",130], ["Kota","KTU",100], ["Ajmer","AJM",90], ["Bikaner","BKB",80]]},
+  {id:"punjab",      name:"Punjab", color:"yellow", cities:[["Chandigarh","IXC",210], ["Amritsar","ATQ",150], ["Ludhiana","LUH",140], ["Jalandhar","JUC",100], ["Patiala","PTA",90]]},
+  {id:"himalayas",   name:"the Himalayas", color:"blue", cities:[["Shimla","SLV",160], ["Srinagar","SXR",170], ["Dehradun","DED",150], ["Manali","MNA",130], ["Leh","IXL",120], ["Rishikesh","RSK",110], ["Nainital","NTL",100]]},
+  {id:"central",     name:"Central India", color:"teal", cities:[["Indore","IDR",190], ["Bhopal","BHO",160], ["Raipur","RPR",120], ["Gwalior","GWL",110], ["Jabalpur","JLR",100], ["Ujjain","UJN",90]]},
+  {id:"east",        name:"East India", color:"brown", cities:[["Patna","PAT",90], ["Jamshedpur","IXW",110], ["Ranchi","RAN",70], ["Dhanbad","DBD",70], ["Gaya","GAY",60]]},
+  {id:"northeast",   name:"the North East", color:"pink", cities:[["Guwahati","GAU",120], ["Gangtok","GTK",110], ["Shillong","SHL",100], ["Imphal","IMF",80], ["Agartala","IXA",70], ["Itanagar","ITA",70], ["Kohima","KOH",60], ["Aizawl","AJL",60]]},
+  {id:"deccan",      name:"the Deccan", color:"purple", cities:[["Bengaluru","BLR",420], ["Hyderabad","HYD",320], ["Mysuru","MYQ",150], ["Hubballi","HBX",100], ["Warangal","WGC",90]]},
+  /* coastal: each game uses one of the beaches */
+  {id:"maharashtra", name:"Maharashtra", color:"pink", cities:[["Mumbai","BOM",450], ["Pune","PNQ",260], ["Thane","TNA",240], ["Nagpur","NAG",180], ["Nashik","ISK",170], ["Kolhapur","KLH",100]], beaches:[["Juhu Beach","JUH"], ["Alibaug Beach","ALB"], ["Ganpatipule","GPL"]]},
+  {id:"tamilnadu",   name:"Tamil Nadu", color:"teal", cities:[["Chennai","MAA",290], ["Madurai","IXM",120], ["Coimbatore","CBE",110], ["Ooty","OOT",100], ["Trichy","TRZ",90], ["Salem","SXV",80]], beaches:[["Marina Beach","MAR"], ["Elliot's Beach","ELB"], ["Kanyakumari","KKR"]]},
+  {id:"kerala",      name:"Kerala", color:"yellow", cities:[["Kochi","COK",150], ["Trivandrum","TRV",130], ["Kozhikode","CCJ",120], ["Munnar","MUN",110], ["Thrissur","TCR",100], ["Alappuzha","ALP",90]], beaches:[["Kovalam Beach","KOV"], ["Varkala Beach","VRK"], ["Cherai Beach","CHR"]]},
+  {id:"gujarat",     name:"Gujarat", color:"blue", cities:[["Ahmedabad","AMD",210], ["Gandhinagar","GNR",160], ["Vadodara","BDQ",140], ["Surat","STV",130], ["Rajkot","RAJ",120], ["Bhuj","BHJ",70]], beaches:[["Mandvi Beach","MDV"], ["Shivrajpur","SHV"], ["Tithal Beach","TTH"]]},
+  {id:"goa",         name:"Goa", color:"orange", cities:[["Panaji","GOI",230], ["Margao","MAO",160], ["Vasco","VSG",130], ["Mapusa","MAP",110]], beaches:[["Baga Beach","BGA"], ["Calangute","CLG"], ["Anjuna Beach","ANJ"], ["Palolem Beach","PLM"]]},
+  {id:"andhra",      name:"Andhra Pradesh", color:"purple", cities:[["Vizag","VTZ",200], ["Vijayawada","VGA",150], ["Tirupati","TIR",140], ["Guntur","GNT",100], ["Nellore","NLR",80]], beaches:[["RK Beach","RKB"], ["Rushikonda","RSH"], ["Suryalanka","SYL"]]},
+  {id:"odisha",      name:"Odisha", color:"brown", cities:[["Bhubaneswar","BBI",170], ["Puri","PUI",120], ["Cuttack","CTC",110], ["Rourkela","RRK",90], ["Sambalpur","SBP",60]], beaches:[["Golden Beach","GLD"], ["Chandipur","CDP"], ["Gopalpur","GOP"]]},
+  {id:"bengal",      name:"West Bengal", color:"navy", cities:[["Kolkata","CCU",300], ["Howrah","HWH",160], ["Darjeeling","DJL",130], ["Siliguri","IXB",110], ["Durgapur","RDP",90], ["Asansol","ASN",80]], beaches:[["Digha Beach","DGH"], ["Mandarmani","MDM"], ["Bakkhali Beach","BKL"]]},
+  {id:"karnataka",   name:"Coastal Karnataka", color:"orange", cities:[["Mangaluru","IXE",150], ["Udupi","UDP",100], ["Gokarna","GOK",90], ["Karwar","KRW",70], ["Kundapura","KDP",70]], beaches:[["Om Beach","OMB"], ["Malpe Beach","MLP"], ["Panambur","PNB"]]},
+  {id:"puducherry",  name:"Puducherry", color:"yellow", cities:[["Puducherry","PNY",160], ["Karaikal","KKL",70]], beaches:[["Paradise Beach","PRD"], ["Serenity Beach","SRN"], ["Promenade","PRM"]]}
 ];
-const GROUPS = Object.fromEntries(REGIONS.map(r => [r.id, {color:r.color, tint:r.tint}]));
+/* The eight set colors: color is the strong one, tint is the tile. A region's "color" is the one it would like. The eight
+   regions on a board always get eight different colors, so when two want the same one, the second takes a spare
+   (setGroupColors in engine.js). */
+const SET_COLORS = {
+  brown: {color:"#b07a58", tint:"#ead2bf"}, orange:{color:"#f0832a", tint:"#f9d5b4"},
+  navy:  {color:"#34507e", tint:"#c4cfe3"}, pink:  {color:"#d4468c", tint:"#f3c6dc"},
+  teal:  {color:"#1f9c8c", tint:"#bfe5df"}, yellow:{color:"#c9b11a", tint:"#efe6a8"},
+  blue:  {color:"#3fb0de", tint:"#c6e7f5"}, purple:{color:"#7c5cd6", tint:"#d8cdf4"}
+};
+/* Each region's colors in the current game. Always read them here, not from REGIONS. */
+const GROUPS = Object.fromEntries(REGIONS.map(r => [r.id, Object.assign({}, SET_COLORS[r.color])]));
 const BEACH_COLOR = "#e8b960";
 const region = id => REGIONS.find(r => r.id === id);
-function C(id, k){ const [name, code, price] = region(id).cities[k]; return {type:"city", name, code, g:id, price}; }
+function C(code){ const r = REGIONS.find(r => r.cities.some(c => c[1] === code)), [name, , price] = r.cities.find(c => c[1] === code); return {type:"city", name, code, g:r.id, price}; }
 /* A beach keeps its region in "region" (for the colored stripe) but not in "g", so it never counts toward a color set. */
-function B(id){ const [name, code] = region(id).beach; return {type:"beach", name, code, region:id, price:200}; }
-/* The board before shuffling */
+function B(code){ const r = REGIONS.find(r => r.beaches && r.beaches.some(b => b[1] === code)); return {type:"beach", name:r.beaches.find(b => b[1] === code)[0], code, region:r.id, price:200}; }
+/* The board when SHUFFLE_CITIES is off, by city and beach code */
 const TILES = [
   {type:"start", name:"Start", code:"GO"},
-  C("east",0), C("east",1), C("east",2),
-  B("maharashtra"), C("maharashtra",0), C("maharashtra",1), C("maharashtra",2),
+  C("IXW"), C("PAT"), C("RAN"),
+  B("JUH"), C("BOM"), C("PNQ"), C("ISK"),
   {type:"jail", name:"Lost Island", code:"ISLE"},
-  C("rajasthan",0), C("rajasthan",1), {type:"fortune",name:"Chance",code:"?"}, C("rajasthan",2),
-  B("tamilnadu"), C("tamilnadu",0), C("tamilnadu",1),
+  C("JAI"), C("UDR"), {type:"fortune",name:"Chance",code:"?"}, C("JSA"),
+  B("MAR"), C("MAA"), C("CBE"),
   {type:"expo", name:"Grand Expo", code:"EXPO"},
-  C("capital",0), {type:"fortune",name:"Chance",code:"?"}, C("capital",1), C("capital",2),
-  B("kerala"), C("kerala",0), C("kerala",1),
+  C("DEL"), {type:"fortune",name:"Chance",code:"?"}, C("GGN"), C("NOI"),
+  B("KOV"), C("COK"), C("TRV"),
   {type:"jet", name:"Airport", code:"AIR"},
-  C("deccan",0), C("deccan",1), {type:"fortune",name:"Chance",code:"?"}, {type:"tax",id:"income",name:"Income Tax",code:"TAX"},
-  B("gujarat"), C("gujarat",0), C("gujarat",1)
+  C("BLR"), C("HYD"), {type:"fortune",name:"Chance",code:"?"}, {type:"tax",id:"income",name:"Income Tax",code:"TAX"},
+  B("MDV"), C("AMD"), C("STV")
 ];
-/* Every new game shuffles the regions and moves each price by up to PRICE_JITTER (.15 = 15%). Set SHUFFLE_CITIES to false to keep the board above. */
-const SHUFFLE_CITIES = true, PRICE_JITTER = .15;
+/* Every new game picks new regions and cities and deals new prices. Set SHUFFLE_CITIES to false to always play the board above.
+   STAR_CHANCE is how often a region's first city is on the board when its region is picked (.75 = three times out of four). */
+const SHUFFLE_CITIES = true, STAR_CHANCE = .75;
+/* The land prices on a board, one per city (20), in thousands of rupees. Houses cost half the land price each, a Hotel costs
+   the land price. They are dealt out to the cities each game, so a board costs about the same whichever cities are on it.
+   PRICE_SURPRISE is how much luck decides who gets which price: 0 = the biggest city always costs the most, .6 = big cities
+   are usually expensive but sometimes cheap (and the other way round), 1 = pure luck.
+   PRICE_JITTER then moves each price by up to that much (.15 = 15%), so exact amounts can't be learned either. */
+const PRICE_LIST = [70, 90, 90, 110, 120, 130, 130, 150, 160, 170, 180, 210, 230, 260, 290, 300, 320, 400, 420, 450];
+const PRICE_SURPRISE = .6, PRICE_JITTER = .15;
+/* Bargains: each game, 0 to max random cities (big or small) cost only from-to of their price (.4 to .6 = 40% to 60%).
+   Building and rent there are lower too, since both follow the land price. Set max to 0 for no bargains. */
+const BARGAINS = {max:4, from:.4, to:.6};
 /* The one tax tile charges this share of what all your cities and beaches are worth (what you paid for them). No property, no tax. */
 const TAX_RATE = .1;
 const SIDES = [[1,2,3,5,6,7],[9,10,12,14,15],[17,19,20,22,23],[25,26,30,31]];
@@ -95,24 +157,33 @@ const CARDS = [
   {id:"shield",    kind:"good",  title:"Shield",              text:"Skip the next rent you owe, or block the next setback aimed at you."},
   {id:"freebuild", kind:"good",  title:"Free build",          text:"Add one level to one of your cities for free."},
   {id:"taxfree",   kind:"good",  title:"Tax exemption",       text:"Your next tax bill is waived."},
-  {id:"pass",      kind:"good",  title:"Escape card",         text:"Keep it to leave Lost Island for free."},
+  {id:"pass",      kind:"good",  title:"Escape card",         text:"If you get stuck on Lost Island, it frees you by itself and you roll as normal next turn."},
   {id:"forward",   kind:"good",  title:"Shortcut",            text:"Move forward 4 tiles."},
   {id:"bonus",     kind:"good",  title:"Investor bonus",      text:"Collect ₹150K."},
   {id:"bday",      kind:"good",  title:"Company anniversary", text:"Every tycoon pays you ₹30K."},
   {id:"jail",      kind:"bad",   title:"Storm warning",       text:"You wash up on Lost Island."},
-  {id:"quake",     kind:"world", title:"Earthquake",          text:"Pick a rival's city. It is wiped out and goes back to the market. Hotels stand firm."},
+  {id:"quake",     kind:"world", title:"Earthquake",          text:"Pick a rival's city. It is wiped out and goes back to the market. Hotels and Palaces stand firm."},
   /* nobody picks the target: a random property anywhere on the board is wiped out, Hotels and beaches too */
-  {id:"megaquake", kind:"world", title:"Big earthquake",      text:"A huge quake hits a random property. It is wiped out, even a Hotel, and goes back to the market."},
-  {id:"blackout",  kind:"bad",   title:"Blackout",            text:"A random city collects no rent for 2 rounds."},
+  {id:"megaquake", kind:"world", title:"Big earthquake",      text:"A huge quake hits a random property. It is wiped out, even a Hotel or Palace, and goes back to the market."},
+  /* random too: METEORS.count properties each drop one level; land and beaches have only one, so they are wiped out */
+  {id:"meteor",    kind:"world", title:"Meteor shower",       text:"Meteors hit 5 random properties, even Hotels and Palaces. Each drops one level. Land and beaches are wiped out."},
+  {id:"blackout",  kind:"world", title:"Blackout",            text:"Pick a rival's city. It collects no rent for 2 rounds."},
   {id:"fine",      kind:"bad",   title:"Fine",                text:"Pay ₹100K to the bank."},
   {id:"back",      kind:"bad",   title:"Wrong exit",          text:"Go back 3 tiles."},
   {id:"gift",      kind:"bad",   title:"Gift a city",         text:"Give one of your cities to a rival of your choice."},
   {id:"epidemic",  kind:"world", title:"Epidemic",            text:"Rent in one region is halved for 2 rounds."},
-  {id:"forcesale", kind:"world", title:"Force sale",          text:"Buy any rival city that isn't a Hotel at its normal value."},
+  {id:"forcesale", kind:"world", title:"Force sale",          text:"Buy any rival city that isn't a Hotel or Palace at its normal value."},
   {id:"jet",       kind:"world", title:"World tour",          text:"Go to the Airport and fly anywhere next turn."},
-  {id:"demolish",  kind:"world", title:"Demolition",          text:"Pick a rival's city. Its building drops one level, even a Hotel."}
+  {id:"demolish",  kind:"world", title:"Demolition",          text:"Pick a rival's city. Its building drops one level, even a Hotel or Palace."}
 ];
 const CARD_KINDS = {good:{label:"Boost", color:"#23915a"}, bad:{label:"Setback", color:"#c9423a"}, world:{label:"World event", color:"#7c5cd6"}};
+/* Big earthquake and Meteor shower: how many tickets each property gets in the draw for what is hit. A rival's property gets "rival" tickets and
+   one owned by whoever drew the card gets "own". 3 and 1 = their own is a third as likely to be hit as a rival's, so it
+   rarely happens when everyone owns about the same, and more often when they own most of the board.
+   Use whole numbers of 10 or less. The same number for both = every property is equally likely. */
+const DISASTER_TICKETS = {rival:3, own:1};
+/* Meteor shower: how many properties are hit (all of them if fewer are owned). If you change it, change the card text above too. */
+const METEORS = {count:5};
 /* How many rounds a Blackout or Epidemic lasts after the round it starts in */
 const EVENT_ROUNDS = 2;
 
@@ -143,7 +214,7 @@ const FACING_BY_SIDE = ["left", "right", "left", "right"];
    See assets/README.md for sizes and anchoring. Paths are relative to index.html. */
 const ASSETS = {
   characters: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null, 8: null, 9: null, 10: null, 11: null }, // one per CHARACTERS entry, drawn facing bottom-right, e.g. "assets/characters/char-0.png"
-  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3, 5 Hotel
+  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null, palace: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3, 5 Hotel, palace: every Palace
   props:      { pine: null, palm: null, money: null },
   cards:      {}   // Chance card pictures by card id, e.g. shield: "assets/cards/shield.png" (shown at 240 x 170)
 };
@@ -170,4 +241,4 @@ const LANDING_SOUNDS_BY_TYPE = {
   beach: {src:"assets/sounds/beach.mp3", volume:.85, wait:"next"}   // any beach: the lander can buy meanwhile, the next player waits
 };
 /* Heights on the board, in tile units, used when an image replaces a drawing. */
-const ASSET_HEIGHTS = { characters: 1.05, buildings: {1:.7, 2:.75, 3:.8, 4:.95, 5:1.6}, props: {pine:1.0, palm:1.1, money:.9} };
+const ASSET_HEIGHTS = { characters: 1.05, buildings: {1:.7, 2:.75, 3:.8, 4:.95, 5:1.6, palace:1.2}, props: {pine:1.0, palm:1.1, money:.9} };

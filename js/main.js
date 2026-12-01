@@ -45,6 +45,7 @@ function setState(s, opts){
     if (prev && s.status === "over" && app.lastStatus !== "over") sfx("win");
     app.lastOwnCount = oc; app.lastRoll = s.rollId; app.lastStatus = s.status;
   }
+  if (!prev || (opts && opts.reset)){ Object.values(heldRows).forEach(r => { r.innerHTML = ""; }); renderHeld(true); }   // a game loaded or started: its icons are simply there
   render(); scheduleBot();
 }
 let cardT = null;
@@ -90,7 +91,7 @@ setInterval(() => {
   if (bannerOpen || !bannerQ.length || cardOpen || board.busy()) return;
   const b = bannerQ.shift(), s = app.s, who = s && byId(s, b.pid), r = region(b.g); if (!who || !r) return;
   bannerOpen = true; const el = $("setBanner");
-  el.style.setProperty("--sc", r.color); el.style.setProperty("--pc", who.color);
+  el.style.setProperty("--sc", GROUPS[r.id].color); el.style.setProperty("--pc", who.color);
   $("sbSub").textContent = `${app.mode === "online" && who.id === app.me ? "You own" : who.name + " owns"} all of ${r.name} · rent doubled`;
   el.hidden = false; el.classList.remove("show"); void el.offsetWidth; el.classList.add("show"); sfx("fullset");
   setTimeout(() => { el.hidden = true; el.classList.remove("show"); bannerOpen = false; render(); scheduleBot(); }, SET_BANNER_MS);
@@ -140,7 +141,7 @@ function render(){
 }
 /* What the current player is deciding, shown in a thought bubble over their head so everyone can follow along */
 const THINKING = {buy:"Thinking about buying", upgrade:"Thinking about building", takeover:"Thinking about a buyout",
-  expo:"Picking an Expo city", freebuild:"Picking a city to build", forcebuy:"Picking a city to buy", demolish:"Picking a building to knock down", quake:"Picking a city to shake down", gift:"Picking who gets a city", debt:"Working out how to pay"};
+  expo:"Picking an Expo city", freebuild:"Picking a city to build", forcebuy:"Picking a city to buy", demolish:"Picking a building to knock down", quake:"Picking a city to shake down", blackout:"Picking a city to black out", gift:"Picking who gets a city", debt:"Working out how to pay"};
 function thinkingText(s){
   if (s.status !== "playing") return null;
   if (s.phase === "fly") return "Picking where to fly";
@@ -164,17 +165,44 @@ function renderPlayers(){
     if (canThrowAt(idx)){ av.classList.add("throwable"); av.title = `Throw a tomato at ${p.name}`; av.setAttribute("role", "button"); av.tabIndex = 0;
       av.onclick = () => throwTomato(idx); av.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); throwTomato(idx); } }; }
     const info = document.createElement("div"); info.className = "cp-info";
-    info.innerHTML = `<div class="cp-name"></div><div class="cp-cash"></div><div class="cp-sub">${tag ? tag + " · " : ""}${props} ${props === 1 ? "property" : "properties"}${p.passes ? " · escape card" : ""}${p.shield ? " · shield" : ""}${p.taxFree ? " · tax free" : ""}${p.flight ? " · flight ready" : ""}${!p.laps && s.status === "playing" ? " · first lap" : ""}</div>`;
+    info.innerHTML = `<div class="cp-name"></div><div class="cp-cash"></div><div class="cp-sub">${tag ? tag + " · " : ""}${props} ${props === 1 ? "property" : "properties"}${!p.laps && s.status === "playing" ? " · first lap" : ""}</div>`;
     info.querySelector(".cp-name").textContent = p.name; info.querySelector(".cp-cash").textContent = p.bankrupt ? "Out" : moneyFull(shownCash(idx));
     if (isHost() && s.status === "playing" && !p.bankrupt && p.id !== app.me){
       const b = document.createElement("button"); b.className = "mini"; b.textContent = "Remove";
       b.onclick = () => { if (b.dataset.confirm){ dispatch({t:"remove", pid:p.id}, true); } else { b.dataset.confirm = "1"; b.textContent = "Confirm remove"; setTimeout(() => { b.textContent = "Remove"; delete b.dataset.confirm; }, 3000); } };
       const row = document.createElement("div"); row.className = "cp-act"; row.appendChild(b); info.appendChild(row);
     }
-    d.appendChild(info); box.appendChild(d);
+    d.appendChild(info);
+    /* the panel and the icons of what they hold: under the panel, or above it for the two bottom panels */
+    const slot = document.createElement("div"); slot.className = "cp-slot " + corner; slot.append(d, heldRow(p.id)); box.appendChild(slot);
   });
   fitCash();
 }
+/* ---------- What each player holds ----------
+   Small icons (HELD_ICONS in cards.js) by each corner panel: Shield, Escape card, Tax exemption and Flight. An icon pops in
+   once the board is still and the Chance card has closed (so it never gives the card away), and shrinks away once used.
+   The rows are kept between renders, so the animations aren't cut off. */
+const heldRows = {};   // player id -> its row of icons
+function heldRow(id){ if (!heldRows[id]){ const r = heldRows[id] = document.createElement("div"); r.className = "cp-held"; } return heldRows[id]; }
+function renderHeld(instant){
+  const s = app.s; if (!s || !s.players) return;
+  const anim = (el, frames, ms) => instant || reducedMotion.matches || !el.isConnected ? null : el.animate(frames, {duration:ms, easing:"ease-out"});
+  s.players.forEach(p => { const row = heldRow(p.id);
+    HELD_ICONS.forEach((h, order) => {
+      const count = p.bankrupt || s.status === "lobby" ? 0 : h.n(p); let b = row.querySelector(`[data-held="${h.id}"]:not(.leaving)`);
+      const was = b ? +b.dataset.count : 0; if (count === was) return;
+      if (!count){ b.classList.add("leaving"); b.disabled = true;
+        const a = anim(b, [{transform:"scale(1)", opacity:1}, {transform:"scale(1.3)", opacity:1, offset:.35}, {transform:"scale(0)", opacity:0}], 600); if (a) a.onfinish = a.oncancel = () => b.remove(); else b.remove(); return; }
+      if (!b){ b = document.createElement("button"); b.type = "button"; b.className = "held"; b.dataset.held = h.id; b.style.order = order;
+        b.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${h.svg}</svg><i></i>`; b.onclick = () => toast(`${h.name}: ${h.does}`); row.appendChild(b); }
+      b.dataset.count = count; b.querySelector("i").textContent = count > 1 ? count : "";
+      b.title = `${h.name}${count > 1 ? " x" + count : ""}: ${h.does}`; b.setAttribute("aria-label", `${p.name} has ${b.title}`);
+      anim(b, [{transform:"scale(0)"}, {transform:"scale(1.15)", offset:.7}, {transform:"scale(1)"}], 450);
+    });
+  });
+}
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+setInterval(() => { if (!cardOpen && !board.busy()) renderHeld(); }, 150);
 /* The cash a corner panel shows: the real cash, minus money still on its way in, plus money that hasn't left yet.
    So the payer's number drops when the cash stack starts moving, and the other player's goes up when it lands. */
 function shownCash(idx){ const p = app.s.players[idx]; return p.cash + board.cashPending(idx); }
@@ -272,8 +300,8 @@ function renderActions(){
   }
   if (board.busy() || app.writing || cardBusy()) return;
   if (s.phase === "roll"){
-    if (p.jail){ tell(`Stranded on Lost Island (try ${p.jail} of 3). Roll doubles or pay ${money(BAIL)} for a boat.`); box.appendChild(btn("Roll for doubles", () => dispatch({t:"roll"}))); if (p.cash >= BAIL) box.appendChild(btn(`Pay ${money(BAIL)}`, () => dispatch({t:"bail"}), "ghost")); if (p.passes) box.appendChild(btn("Use pass", () => dispatch({t:"pass"}), "ghost")); }
-    else { if (s.doubles) tell("Doubles! Roll again."); box.appendChild(btn("Roll dice", () => dispatch({t:"roll"}), "big")); }
+    if (p.jail && !p.passes){ tell(`Stranded on Lost Island (try ${p.jail} of 3). Roll doubles or pay ${money(BAIL)} for a boat.`); box.appendChild(btn("Roll for doubles", () => dispatch({t:"roll"}))); if (p.cash >= BAIL) box.appendChild(btn(`Pay ${money(BAIL)}`, () => dispatch({t:"bail"}), "ghost")); }
+    else { if (s.freed === p.id) tell("Your escape card got you off Lost Island. Roll the dice."); else if (s.doubles) tell("Doubles! Roll again."); box.appendChild(btn("Roll dice", () => dispatch({t:"roll"}), "big")); }
   } else if (s.phase === "fly"){
     tell("Flight ready. Tap a tile or pick one here.");
     board.setSelectable(new Set(TILES.map((t, i) => i).filter(i => i !== 24 && i !== 8)));
@@ -293,7 +321,7 @@ function renderActions(){
       const opts = giftOptions(s, p).sort((a, b) => tileValue(a, s.own[a]) - tileValue(b, s.own[b])); board.setSelectable(new Set(opts));
       tell("Gift a city. Pick one of your cities, then tap who gets it.");
       const sl = document.createElement("select"); sl.id = "giftSel"; sl.setAttribute("aria-label", "City to give away");
-      opts.forEach(j => { const o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${LEVEL_NAMES[s.own[j].l]}`; sl.appendChild(o); });
+      opts.forEach(j => { const o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${levelName(s.own[j].l, j)}`; sl.appendChild(o); });
       box.appendChild(sl);
       giftTargets(s, p).forEach(o => { const b = btn("Give to " + o.name, () => dispatch({t:"gift", tile:+sl.value, to:o.id})); b.classList.add("gift-to"); b.style.setProperty("--pc", o.color); box.appendChild(b); });
       startPickTimer(s, "gift");
@@ -301,20 +329,27 @@ function renderActions(){
       const opts = quakeOptions(s, p); board.setSelectable(new Set(opts));
       tell(("Earthquake. Tap a glowing rival city to wipe it out. It goes back to the market. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", "City to wipe out");
-      opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${LEVEL_NAMES[st.l]}`; sl.appendChild(o); });
+      opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${levelName(st.l, j)}`; sl.appendChild(o); });
       box.appendChild(sl); box.appendChild(btn("Wipe out", () => dispatch({t:"quake", tile:+sl.value}))); startPickTimer(s, "quake");
     } else if (k === "demolish"){
       const opts = demolishOptions(s, p); board.setSelectable(new Set(opts));
       tell(("Demolition. Tap a glowing rival city to knock its building down one level. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", "Building to knock down");
-      opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${LEVEL_NAMES[st.l]}`; sl.appendChild(o); });
+      opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${byId(s, st.o).name} · ${levelName(st.l, j)}`; sl.appendChild(o); });
       box.appendChild(sl); box.appendChild(btn("Knock down", () => dispatch({t:"demolish", tile:+sl.value}))); startPickTimer(s, "demolish");
+    } else if (k === "blackout"){
+      /* the list starts with the highest rent, since that city loses the most */
+      const opts = blackoutOptions(s, p).sort((a, b) => rentOf(s, b) - rentOf(s, a)); board.setSelectable(new Set(opts));
+      tell((`Blackout. Tap a glowing rival city. It collects no rent for ${EVENT_ROUNDS} rounds. ` + shieldNote(s, p)).trim());
+      const sl = document.createElement("select"); sl.setAttribute("aria-label", "City to black out");
+      opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j; o.textContent = `${TILES[j].name} · ${money(rentOf(s, j))} · ${byId(s, st.o).name}`; sl.appendChild(o); });
+      box.appendChild(sl); box.appendChild(btn("Cut the power", () => dispatch({t:"blackout", tile:+sl.value}))); startPickTimer(s, "blackout");
     } else if (k === "freebuild" || k === "forcebuy"){
       const free = k === "freebuild", opts = free ? freeBuildOptions(s, p) : forceSaleOptions(s, p); board.setSelectable(new Set(opts));
       tell(free ? "Free build. Pick one of your cities to grow by one level." : ("Force sale. Pick a rival city to buy at its normal value. " + shieldNote(s, p)).trim());
       const sl = document.createElement("select"); sl.setAttribute("aria-label", free ? "City to build in" : "City to buy");
       opts.forEach(j => { const st = s.own[j], o = document.createElement("option"); o.value = j;
-        o.textContent = free ? `${TILES[j].name} · ${LEVEL_NAMES[st.l + 1]}` : `${TILES[j].name} · ${byId(s, st.o).name} · ${money(tileValue(j, st))}`; sl.appendChild(o); });
+        o.textContent = free ? `${TILES[j].name} · ${levelName(st.l + 1, j)}` : `${TILES[j].name} · ${byId(s, st.o).name} · ${money(tileValue(j, st))}`; sl.appendChild(o); });
       box.appendChild(sl); box.appendChild(btn(free ? "Build free" : "Buy", () => dispatch({t:k, tile:+sl.value}))); startPickTimer(s, k);
     } else {
       /* buy, build or buyout: the city card or the beach card opens by itself (syncPopup), so no buttons here */
@@ -436,7 +471,7 @@ function buildPopup(s, p){
     title.innerHTML = `<small></small>${esc(t.name.toUpperCase())}`; title.querySelector("small").textContent = "Owned by " + owner.name;
     const card = document.createElement("div"); card.className = "lv owned"; card.style.maxWidth = "180px"; card.style.justifySelf = "center";
     if (t.type === "beach") lv.appendChild(beachPanel(owner.color, owned(s, owner.id).filter(j => TILES[j].type === "beach").length));
-    else { card.appendChild(levelArt(st.l, owner.color, t.type)); card.insertAdjacentHTML("beforeend", `<div class="lab">${LEVEL_NAMES[st.l]}</div>`); lv.appendChild(card); }
+    else { card.appendChild(levelArt(st.l, owner.color, t.type, 1, PALACES[t.code])); card.insertAdjacentHTML("beforeend", `<div class="lab">${levelName(st.l, i)}</div>`); lv.appendChild(card); }
     $("brent").innerHTML = `Rent rate: <b>${money(rentOf(s, i))}</b>`;
     const b = $("bbuy"); b.disabled = p.cash < s.pending.cost; b.textContent = b.disabled ? `Not enough money (${money(s.pending.cost)})` : `Take over for ${money(s.pending.cost)}`; b.onclick = () => closePop({t:"takeover"});
     $("bfoot").innerHTML = (p.cash < s.pending.cost ? `You need <b>${money(s.pending.cost - p.cash)}</b> more to buy it out.` : `${esc(owner.name)} gets the money and can't refuse. You'll have <b>${moneyFull(p.cash - s.pending.cost)}</b> left.`);
@@ -457,8 +492,8 @@ function buildPopup(s, p){
   const cards = [];
   for (let L = 1; L <= 5; L++){
     const c = document.createElement("div"); c.className = "lv"; c.tabIndex = 0; c.setAttribute("role", "checkbox");
-    c.appendChild(levelArt(L, p.color, "city"));
-    c.insertAdjacentHTML("beforeend", `<div class="lab"><span class="box"></span>${LEVEL_NAMES[L]}</div><div class="cost"></div>`);
+    c.appendChild(levelArt(L, p.color, "city", 1, PALACES[t.code]));
+    c.insertAdjacentHTML("beforeend", `<div class="lab"><span class="box"></span>${levelName(L, i)}</div><div class="cost"></div>`);
     const costEl = c.querySelector(".cost");
     const isOwned = L <= cur, cost = isOwned ? 0 : costRange(t, cur, L);
     const allowed = !isOwned && L <= cap && L <= step && (L === 5 ? cur === 4 : L <= 4) && cost <= p.cash;
@@ -479,7 +514,7 @@ function buildPopup(s, p){
     const b = $("bbuy"); b.disabled = pop.sel <= cur || cost > p.cash;
     b.textContent = pop.sel <= cur ? (costRange(t, cur, cur + 1) > p.cash ? `Not enough money (${money(costRange(t, cur, cur + 1))})` : "Pick something to build") : `${k === "buy" ? "Buy" : "Build"} for ${money(cost)}`;
     b.onclick = () => closePop(k === "buy" ? {t:"buy", to:pop.sel} : {t:"upgrade", to:pop.sel});
-    $("bfoot").innerHTML = (pop.sel >= 5 ? "Hotels can't be bought from you." : `Other players can buy it from you for: <b>${money(2*costRange(t, 0, lvl))}</b>`)
+    $("bfoot").innerHTML = (pop.sel >= 5 ? `${levelName(5, i)}s can't be bought from you.` : `Other players can buy it from you for: <b>${money(2*costRange(t, 0, lvl))}</b>`)
       + (cap < 5 ? `<br>First lap: you can build up to ${LEVEL_NAMES[cap]}. Pass Start to unlock the rest.` : "")
       + (step < 5 && cur < 4 ? "<br>You can build one level each time you land here." : "");
   }
@@ -502,6 +537,7 @@ board.onClick(i => {
     if (s.phase === "act" && s.pending && s.pending.k === "debt"){ if (s.own[i] && s.own[i].o === p.id && performance.now() >= debtUI.until) toggleSell(i); return; }
     if (s.phase === "act" && s.pending && s.pending.k === "gift" && giftOptions(s, p).includes(i)){ const sl = $("giftSel"); if (sl){ sl.value = i; sfx("hop"); } return; }
     if (s.phase === "act" && s.pending && s.pending.k === "quake" && quakeOptions(s, p).includes(i)){ dispatch({t:"quake", tile:i}); return; }
+    if (s.phase === "act" && s.pending && s.pending.k === "blackout" && blackoutOptions(s, p).includes(i)){ dispatch({t:"blackout", tile:i}); return; }
     if (s.phase === "act" && s.pending && s.pending.k === "demolish" && demolishOptions(s, p).includes(i)){ dispatch({t:"demolish", tile:i}); return; }
     if (s.phase === "act" && s.pending && (s.pending.k === "freebuild" || s.pending.k === "forcebuy") && (s.pending.k === "freebuild" ? freeBuildOptions(s, p) : forceSaleOptions(s, p)).includes(i)){ dispatch({t:s.pending.k, tile:i}); return; }
     if (s.phase === "act" && s.pending && s.pending.k === "expo" && expoOptions(s, p).includes(i)){ dispatch({t:"expo", tile:i}); return; }
@@ -631,16 +667,16 @@ function rulesHtml(R){
   const wins = [R.tripleMonopoly && "three full color sets", R.beachMonopoly && "all four beaches", R.lineMonopoly && "every city on one side"].filter(Boolean);
   const li = [
     `Each tycoon starts with ${money(R.startCash)}. Roll two dice and move around the board.${R.lapBonus ? ` Pass Start to collect ${money(R.lapBonus)}.` : ""}`,
-    R.directBuild ? "Buy a city's land and up to three houses in one go. Land on it again to build more, then a Hotel." : "Buy a city's land, then build one level each time you land there, up to a Hotel.",
-    `On your first lap you can build up to ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL]}. Pass Start once to unlock ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]} and Hotels.`,
-    "Rent doubles when you own a whole color set. Hotels and beaches can't be bought out. Hotels survive the Earthquake card, but a Big earthquake can flatten anything.",
+    R.directBuild ? "Buy a city's land and up to three houses in one go. Land on it again to build more, then a Hotel (a Palace in some cities)." : "Buy a city's land, then build one level each time you land there, up to a Hotel (a Palace in some cities).",
+    `On your first lap you can build up to ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL]}. Pass Start once to unlock ${LEVEL_NAMES[FIRST_LAP_MAX_LEVEL + 1]}, Hotels and Palaces.`,
+    "Rent doubles when you own a whole color set. Hotels, Palaces and beaches can't be bought out. Hotels and Palaces survive the Earthquake card, but a Big earthquake can flatten anything and meteors can take a level off.",
     "Land on a rival's city to pay rent, then buy it from them for twice its value if you can afford it.",
     "Beaches pay more the more of them you own.",
     R.doublesAgain ? "Doubles: play the tile you land on (buy, build, pay or draw a Chance card), then roll again. Three doubles in a row strand you on Lost Island. Doubles also get you off Lost Island." : "Doubles get you off Lost Island. They don't give another roll.",
-    `Landing on Lost Island strands you. Roll doubles, pay ${money(BAIL)} for a boat or use an escape card to leave. After three failed rolls you pay and go.`,
+    `Landing on Lost Island strands you. Roll doubles or pay ${money(BAIL)} for a boat to leave. After three failed rolls you pay and go. An escape card frees you by itself, so you roll as normal on your next turn.`,
     !R.islandRent && "Players stuck on Lost Island can't collect rent.",
     R.festivals && `Every game starts with festivals in ${R.festivals === 1 ? "one random city" : R.festivals + " random cities"}. They last the whole game and double the rent there.`,
-    "Chance cards can be Boosts (shield, free build, tax exemption, escape card), Setbacks (blackout, fines, gift a city) or World events (earthquake, big earthquake, epidemic, force sale, world tour, demolition).",
+    "Chance cards can be Boosts (shield, free build, tax exemption, escape card), Setbacks (storm warning, fines, gift a city) or World events (earthquake, big earthquake, meteor shower, blackout, epidemic, force sale, world tour, demolition).",
     "Grand Expo doubles rent in a city you choose. The Airport lets you fly anywhere next turn.",
     (wins.length ? `Win instantly with ${wins.length > 1 ? wins.slice(0, -1).join(", ") + " or " + wins[wins.length - 1] : wins[0]}. Or be` : "Win by being") + " the last tycoon with money.",
     R.playTime && `The game lasts ${R.playTime < 60 ? R.playTime + " minutes" : R.playTime/60 + (R.playTime === 60 ? " hour" : " hours")}. When time runs out, the round finishes and the richest tycoon wins.`

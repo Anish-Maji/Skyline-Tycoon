@@ -215,7 +215,8 @@ const BARGAINS = {max:4, from:.4, to:.6};
    js/celebrations.js. The host region is always on the board, its cities get the highest prices, so they earn more rent
    too, and they never get the double-rent flags or the Grand Expo on top.
    CELEBRATION_CHANCE is how often a game has one (.7 = 7 games out of 10). The rest are the plain board. 0 turns them off.
-   CELEBRATION_PRICE multiplies the host cities' prices once they have the highest ones (1.1 = 10% more).
+   CELEBRATION_PRICE multiplies the host cities' prices once they have the highest ones (1.1 = 10% more). The other cities
+   cost what they would in a game without a festival.
    To leave a festival out, remove its line. Each one has:
      name, greeting   shown on the card when the game starts and in the menu
      region, lead     the host region, and the city (by code) that is always on the board
@@ -275,8 +276,10 @@ const CARD_KINDS = {good:{label:"Boost", color:"#23915a"}, bad:{label:"Setback",
    rarely happens when everyone owns about the same, and more often when they own most of the board.
    Use whole numbers of 10 or less. The same number for both = every property is equally likely. */
 const DISASTER_TICKETS = {rival:3, own:1};
-/* Meteor shower: how many properties are hit (all of them if fewer are owned). If you change it, change the card text above too. */
-const METEORS = {count:5};
+/* Meteor shower: how many properties are hit (all of them if fewer are owned). If you change it, change the card text above too.
+   Once at least crowded of the board's cities have a Hotel or landmark (.8 = 80%), the Meteor shower card is crowdedWeight
+   times as likely as usual (5: about 1 Chance card in 5 instead of 1 in 19), so the board gets shaken up. */
+const METEORS = {count:5, crowded:.8, crowdedWeight:5};
 /* How many rounds a Blackout or Epidemic lasts after the round it starts in */
 const EVENT_ROUNDS = 2;
 

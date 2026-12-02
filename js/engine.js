@@ -50,16 +50,18 @@ function pickCities(r, n, lead){
 }
 /* Deals PRICE_LIST out to the cities on this board: {code: price}. Each city's score mixes its place from smallest to
    biggest with luck (PRICE_SURPRISE). The lowest score gets the lowest price on the list, and so on up.
-   hosts are the codes of the cities hosting a celebration: they share the highest prices, times CELEBRATION_PRICE. */
+   hosts are the codes of the cities hosting a celebration. Every city is dealt its price as in a normal game first, so the
+   other cities cost what they always would. Then each host gets one of the highest prices on the list, times
+   CELEBRATION_PRICE, instead. */
 function dealPrices(cities, hosts = []){
   const bySize = shuffled(cities).sort((a, b) => a[2] - b[2]), last = cities.length - 1, list = PRICE_LIST.slice().sort((a, b) => a - b);
-  const order = bySize.map((c, k) => ({code:c[1], score:hosts.includes(c[1]) ? 2 + Math.random() : (1 - PRICE_SURPRISE)*k/last + PRICE_SURPRISE*Math.random()})).sort((a, b) => a.score - b.score);
-  const cheap = new Set(shuffled(cities.filter(c => !hosts.includes(c[1]))).slice(0, Math.floor(Math.random()*(BARGAINS.max + 1))).map(c => c[1]));   // this game's bargains
+  const order = bySize.map((c, k) => ({code:c[1], score:(1 - PRICE_SURPRISE)*k/last + PRICE_SURPRISE*Math.random()})).sort((a, b) => a.score - b.score);
+  const cheap = new Set(shuffled(cities).slice(0, Math.floor(Math.random()*(BARGAINS.max + 1))).map(c => c[1]));   // this game's bargains
   const out = {};
+  const top = shuffled(list.slice(-Math.max(1, hosts.length)));   // the festival prices: as many of the highest as there are hosts
   order.forEach((o, k) => {
-    let p = list[k]*(1 + (Math.random()*2 - 1)*PRICE_JITTER);
-    if (hosts.includes(o.code)) p *= CELEBRATION_PRICE;
-    if (cheap.has(o.code)) p *= BARGAINS.from + Math.random()*(BARGAINS.to - BARGAINS.from);
+    const host = hosts.indexOf(o.code); let p = (host >= 0 ? top[host]*CELEBRATION_PRICE : list[k])*(1 + (Math.random()*2 - 1)*PRICE_JITTER);
+    if (host < 0 && cheap.has(o.code)) p *= BARGAINS.from + Math.random()*(BARGAINS.to - BARGAINS.from);
     out[o.code] = Math.max(40, Math.round(p/10)*10);
   });
   return out;
@@ -313,9 +315,13 @@ function blackoutOptions(s, p){ return Object.keys(s.own).map(Number).filter(i =
 const CHANCE_PICKS = {freebuild:freeBuildOptions, forcebuy:forceSaleOptions, demolish:demolishOptions, gift:giftOptions, quake:quakeOptions, blackout:blackoutOptions};
 function chanceOptions(s, p, k){ return CHANCE_PICKS[k] ? CHANCE_PICKS[k](s, p) : []; }
 /* Picks a Chance card, by weight (CARDS in config.js: weight 1 by default; give a card a weight to make it rarer or more common) */
-function pickCard(){
-  const total = CARDS.reduce((a, c) => a + (c.weight ?? 1), 0); let x = Math.random()*total;
-  for (const c of CARDS){ x -= c.weight ?? 1; if (x < 0) return c; }
+/* The share of the board's cities (0 to 1) that have a Hotel or landmark */
+function topLevelShare(s){ const cities = TILES.map((t, i) => i).filter(i => TILES[i].type === "city"); return cities.length ? cities.filter(i => s.own[i] && s.own[i].l === 5).length/cities.length : 0; }
+/* How likely card c is in game s: its weight, and more for the Meteor shower on a crowded board (METEORS) */
+function cardWeight(c, s){ const w = c.weight ?? 1; return c.id === "meteor" && s && topLevelShare(s) >= METEORS.crowded ? w*METEORS.crowdedWeight : w; }
+function pickCard(s){
+  const total = CARDS.reduce((a, c) => a + cardWeight(c, s), 0); let x = Math.random()*total;
+  for (const c of CARDS){ x -= cardWeight(c, s); if (x < 0) return c; }
   return CARDS[CARDS.length - 1];
 }
 /* Big earthquake and Meteor shower: any owned property of a player still in the game, a Hotel or a beach included, even the drawer's own */
@@ -326,7 +332,7 @@ function drawDisaster(s, p, hits){
   return tickets[fairRandom(tickets.length)];
 }
 function drawCard(s, p){
-  const c = pickCard(), until = (s.round || 1) + EVENT_ROUNDS;
+  const c = pickCard(s), until = (s.round || 1) + EVENT_ROUNDS;
   s.cardSeq = (s.cardSeq||0) + 1; s.card = {id:c.id, kind:c.kind, title:c.title, text:c.text, pid:p.id, seq:s.cardSeq};
   say(s, `${p.name} drew Chance: ${c.title}. ${c.text}`);
   switch (c.id){

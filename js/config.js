@@ -31,7 +31,7 @@ const LEVEL_NAMES = ["", "Land", "House 1", "House 2", "House 3", "Hotel"];
    exactly like a Hotel; only the building and its name differ. name is shown in the game, style is the drawing
    (LANDMARK_ART in js/landmarks.js), and wall, window and so on are colors (soft: lighter shadows, for white marble). A city that isn't listed gets the Hotel.
    "lake", "fort", "tiers", "royal", "clocktower", "lighthouse", "bridge", "toytrain" and "houseboat" work for any city;
-   the others are drawings of one real place. Temples, gurdwaras and churches are left out on purpose, because
+   the others are drawings of one real place. Places of worship are mostly left out (Puri's Jagannath Temple is the exception), because
    buildings here get wiped out by earthquakes and meteors. */
 const LANDMARKS = {
   /* one of a kind */
@@ -52,6 +52,20 @@ const LANDMARKS = {
   WGC: {name:"Kakatiya Arch", style:"thoranam"},           // Warangal
   PNQ: {name:"Shaniwar Wada", style:"wada"},               // Pune
   IXL: {name:"Leh Palace", style:"lehpalace"},             // Leh
+  PUI: {name:"Jagannath Temple", style:"temple"},          // Puri
+  GLM: {name:"Gulmarg Gondola", style:"gondola"},          // Gulmarg
+  MUN: {name:"Tea Gardens", style:"tea"},                  // Munnar
+  KRW: {name:"Warship Museum", style:"warship"},           // Karwar
+  NAG: {name:"Zero Mile Stone", style:"zeromile"},         // Nagpur
+  IMF: {name:"Ima Market", style:"market"},                // Imphal
+  GGN: {name:"Cyber City", style:"skyline"},               // Gurugram
+  SBP: {name:"Hirakud Dam", style:"dam", kind:"dam"},      // Sambalpur
+  VGA: {name:"Prakasam Barrage", style:"dam", kind:"barrage"},   // Vijayawada
+  IXW: {name:"Steel Works", style:"steel"},                // Jamshedpur
+  RRK: {name:"Steel Plant", style:"steel"},                // Rourkela
+  RDP: {name:"Steel Plant", style:"steel"},                // Durgapur
+  JLR: {name:"Dhuandhar Falls", style:"falls", wall:"#ece8e0"},   // Jabalpur: white marble rocks
+  RAN: {name:"Hundru Falls", style:"falls", wall:"#9b7a5c"},      // Ranchi
   /* bridges. kind: cantilever, truss, cable or suspension */
   HWH: {name:"Howrah Bridge", style:"bridge", kind:"cantilever", wall:"#7f93a3"},
   GAU: {name:"Saraighat Bridge", style:"bridge", kind:"truss", wall:"#c4574a"},                              // Guwahati
@@ -60,7 +74,6 @@ const LANDMARKS = {
   /* lighthouses, trains, houseboats and clock towers */
   PNY: {name:"Old Lighthouse", style:"lighthouse", wall:"#fff6e6", band:"#f0b429"},                          // Puducherry
   GOI: {name:"Aguada Lighthouse", style:"lighthouse", wall:"#fffdf6", band:"#e8dcc4"},                       // Panaji
-  PUI: {name:"Puri Lighthouse", style:"lighthouse", wall:"#ffffff", band:"#d9463c"},
   UDP: {name:"Kapu Lighthouse", style:"lighthouse", wall:"#ffffff", band:"#2b3035"},                         // Udupi
   DJL: {name:"Toy Train", style:"toytrain", wall:"#f3e3c2", train:"#2f6fb0"},                                // Darjeeling
   OOT: {name:"Nilgiri Train", style:"toytrain", wall:"#dfe8c9", train:"#2e8a74"},                            // Ooty

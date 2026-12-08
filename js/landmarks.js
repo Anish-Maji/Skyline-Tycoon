@@ -444,6 +444,119 @@ const LANDMARK_ART = {
     step(.62, .95, () => { tier(0, .18, -.13, 0, .71, .09); });
     step(.75, 1, () => { const A = [-.38, .22, .28], B = [.09, -.06, .83], pts = []; for (let n = 0; n <= 10; n++){ const t = n/10; pts.push([A[0] + (B[0] - A[0])*t, A[1] + (B[1] - A[1])*t, A[2] + (B[2] - A[2])*t - Math.sin(Math.PI*t)*.06]); }
       line([[-.38, .22, .05], A], WOOD, .014); line(pts, "#f6ead0", .006); const F = ["#2f7fe0", "#ffffff", "#e5484d", "#25a86a", "#f0b429"]; pts.slice(1, 10).forEach((p, n) => { const s = k.at(...p), w = k.px(.026); k.c.fillStyle = F[n % 5]; k.c.fillRect(s[0] - w/2, s[1], w, w*.9); }); k.pennant(.09, -.06, .82, .15); });
+  },
+
+  /* ---------- added later: more one-of-a-kind places ---------- */
+  temple(k){   // Jagannath Temple, Puri: the tall curved tower (rekha deula) with its wheel and flag, and the stepped hall in front
+    const {block, round, step, panel, line, cupola} = k, W = "#f3e8d2", T = "#fffaf0", D = "#cbb894", R = "#d9463c";
+    const A = -.13, Q = -.02;   // the main tower
+    k.plate("#e4d4b4", () => { block(-.4, -.27, .8, .04, .037, .07, "#d8c49c"); block(-.4, -.27, .04, .5, .037, .07, "#d8c49c"); });
+    step(.1, .4, () => { block(A - .16, Q - .16, .32, .32, .037, .17, W); [-.1, 0, .1].forEach(m => { panel(false, Q + .16, A + m - .022, A + m + .022, .05, .19, D); panel(true, A + .16, Q + m - .022, Q + m + .022, .05, .19, D); });
+      block(A - .17, Q - .17, .34, .34, .207, .018, T); });
+    /* the curved tower: thin layers, each a little narrower, then the ribbed stone ring, the pot, the wheel and the flag */
+    step(.25, .7, () => { for (let n = 0; n < 14; n++){ const u = n/13, w = .055 + .1*(1 - Math.pow(u, 2.300)), z = .225 + n*.042;
+        block(A - w, Q - w, w*2, w*2, z, .043, n % 2 ? W : shade(W, -.04)); panel(false, Q + w, A - w*.32, A + w*.32, z, z + .043, n % 2 ? T : W); panel(true, A + w, Q - w*.32, Q + w*.32, z, z + .043, n % 2 ? T : W); } });
+    step(.55, .85, () => { round(A, Q, .085, .81, .845, "#e3d6b8", T); for (let n = 0; n < 10; n++){ const t = n/10*Math.PI*2; line([[A + Math.cos(t)*.085, Q + Math.sin(t)*.085, .81], [A + Math.cos(t)*.085, Q + Math.sin(t)*.085, .845]], D, .006); }
+      cupola(A, Q, .845, .045, .06, T); });
+    step(.7, 1, () => { const p0 = k.at(A, Q, .9), p1 = k.at(A, Q, 1.06), r = k.px(.045), c = k.c; line([[A, Q, .9], [A, Q, 1.06]], "#6b7f8f", .012);
+      const w = k.at(A, Q, .955); c.strokeStyle = "#7d93a6"; c.lineWidth = k.px(.012); c.beginPath(); c.arc(w[0], w[1], r, 0, Math.PI*2); c.stroke();
+      for (let n = 0; n < 4; n++){ const t = n*Math.PI/4; c.beginPath(); c.moveTo(w[0] - Math.cos(t)*r, w[1] - Math.sin(t)*r); c.lineTo(w[0] + Math.cos(t)*r, w[1] + Math.sin(t)*r); c.lineWidth = k.px(.006); c.stroke(); }
+      poly([p1, [p1[0] + k.px(.2), p1[1] + k.px(.05)], [p1[0], p1[1] + k.px(.1)]], R); poly([[p1[0], p1[1] + k.px(.04)], [p1[0] + k.px(.13), p1[1] + k.px(.065)], [p1[0], p1[1] + k.px(.08)]], "#ffffff"); });
+    /* the hall in front: a stepped roof (pidha), then its bell top */
+    step(.3, .65, () => { block(.03, -.06, .1, .1, .037, .14, W); block(.11, -.13, .25, .25, .037, .17, W); [-.06, .06].forEach(m => { panel(false, .12, .235 + m - .025, .235 + m + .025, .05, .19, D); panel(true, .36, -.005 + m - .025, -.005 + m + .025, .05, .19, D); }); k.arch(false, .12, .235, .07, .04, .13, "#5c4630"); });
+    step(.45, .82, () => { [[.15, .207], [.13, .245], [.11, .283], [.09, .321], [.07, .359], [.05, .397]].forEach(([w, z], n) => block(.235 - w, -.005 - w, w*2, w*2, z, .034, n % 2 ? D : T)); cupola(.235, -.005, .431, .05, .07, T, true); });
+    step(.8, 1, () => { k.pennant(-.39, .25, .037, .2); k.pennant(.39, .25, .037, .2); });
+  },
+  gondola(k){   // Gulmarg: a cable car climbing a snowy slope, with pines
+    const {block, line, gable, step, shape, c, at, px} = k, snow = "#f7fbff";
+    const pine = (a, q, s) => { for (let n = 0; n < 3; n++) k.cone(a, q, .037 + n*s*.35, s*(.38 - n*.09), s*.55, shade("#2f7d55", n*.06)); };
+    k.plate(snow, () => { shape([[-.4, -.27, .04], [.4, -.27, .04], [.4, -.27, .3], [.12, -.27, .56], [-.08, -.27, .44], [-.3, -.27, .76], [-.4, -.27, .7]], "#9fb3c4"); shape([[-.4, -.27, .7], [-.3, -.27, .76], [-.12, -.27, .5], [-.2, -.27, .55], [-.3, -.27, .5], [-.4, -.27, .58]], "#ffffff"); shape([[.12, -.27, .56], [.24, -.27, .45], [.14, -.27, .47], [.06, -.27, .44], [.0, -.27, .5]], "#ffffff"); });
+    step(.12, .45, () => { pine(-.33, -.12, .32); pine(.33, -.18, .28); pine(-.25, .2, .24); });
+    step(.25, .6, () => { line([[-.08, -.16, .04], [-.05, -.16, .66]], "#6c7580", .022); line([[-.11, -.16, .04], [-.06, -.16, .6]], "#6c7580", .012); line([[-.12, -.16, .62], [.02, -.16, .62]], "#6c7580", .022); });
+    step(.3, .65, () => { block(.14, .02, .24, .2, .037, .2, "#b98a5a"); k.windows(false, .22, .18, .34, 3, .035, .09, .06, "#cfeaf6"); k.panel(true, .38, .05, .19, .05, .2, "#3c3f44"); gable(.12, .4, .0, .24, .237, .1, k.col, "#b98a5a"); });
+    step(.55, .9, () => { const A = [.26, .12, .33], B = [-.05, -.16, .62], C = [-.34, -.25, .74]; line([A, B, C], "#3c3f44", .008); line([[A[0], A[1] + .02, A[2]], [B[0], B[1] + .02, B[2]], [C[0], C[1] + .02, C[2]]], "#3c3f44", .006);
+      [[.55, A, B], [.45, B, C]].forEach(([u, p, q]) => { const x = p.map((v, n) => v + (q[n] - v)*u); line([x, [x[0], x[1], x[2] - .07]], "#3c3f44", .008); block(x[0] - .045, x[1] - .03, .09, .06, x[2] - .14, .07, k.col); k.windows(false, x[1] + .03, x[0] - .025, x[0] + .025, 2, .02, x[2] - .12, .03, "#dff2fb"); }); });
+    step(.75, 1, () => k.pennant(.38, .23, .037, .24));
+  },
+  tea(k){   // Munnar: rolling tea hills with rows of bushes, a factory and tall shade trees
+    const {block, gable, step, c, at, px} = k;
+    const hill = (a, q, r, h, color) => { k.cupola(a, q, .037, r, h, color); const [x, y] = at(a, q, .037), rx = r*LANDMARK_SIZE*V.k*Math.SQRT2, hh = h*LANDMARK_SIZE*V.k;
+      c.save(); c.strokeStyle = "rgba(25,70,30,.5)"; c.lineWidth = px(.012); for (let n = 1; n < 6; n++){ const f = n/6, yy = y - hh*f*.95, w = rx*Math.sqrt(1 - f*f)*.98; c.beginPath(); c.ellipse(x, yy, w, w*.32, 0, .15, Math.PI - .15); c.stroke(); } c.restore(); };
+    k.plate("#7cbf63", () => {});
+    step(.12, .5, () => { hill(-.18, -.13, .25, .4, "#5fae4f"); });
+    step(.25, .6, () => { hill(.2, -.15, .2, .3, "#6dbb59"); hill(-.3, .12, .14, .18, "#68b656"); });
+    step(.4, .75, () => { block(.08, .03, .28, .18, .037, .17, "#e9e3d6"); k.windows(false, .21, .12, .32, 4, .035, .08, .06, "#5d6d7a"); gable(.06, .38, .01, .23, .207, .09, k.col, "#e9e3d6"); k.round(.3, .07, .022, .25, .45, "#8b8f93", "#6b6f73"); });
+    step(.6, .95, () => { [[-.05, .2], [.4, -.24], [-.4, -.24]].forEach(([a, q]) => { k.tree(a, q, .037, .08, "#3f8f4a"); }); });
+    step(.8, 1, () => k.pennant(.36, .22, .037, .22));
+  },
+  dam(k, look){   // a dam (Hirakud) or a long barrage with many gates (Prakasam), holding back a lake
+    const {block, panel, step, shape, line} = k, C = "#d2cdc2", G = "#7d8790", barrage = look.kind === "barrage", H = barrage ? .2 : .32, n = barrage ? 11 : 7;
+    k.plate(WATER, () => {});
+    step(.1, .4, () => shape([[-.42, -.29, H - .02], [.42, -.29, H - .02], [.42, -.05, H - .02], [-.42, -.05, H - .02]], "#5aa9cf"));
+    step(.2, .6, () => { block(-.42, -.05, .84, .11, .037, H, C); k.spread(-.36, .36, n, a => { panel(false, .06, a - .025, a + .025, .06, H - .04, G); }); block(-.43, -.06, .86, .13, .037 + H, .025, shade(C, .2)); });
+    step(.45, .8, () => { if (barrage) k.spread(-.36, .36, n, a => block(a - .012, -.02, .024, .04, .062 + H, .07, "#9aa3aa")); else [-.38, .38].forEach(a => block(a - .04, -.08, .08, .17, .037, H + .1, shade(C, -.05))); });
+    step(.55, .9, () => k.spread(-.36, .36, n, (a, j) => { if (j % (barrage ? 2 : 1)) return; [-.012, .012].forEach(o => line([[a + o, .065, H - .05], [a + o, .1, .1], [a + o*1.6, .2, .04]], "rgba(240,250,255,.9)", .014)); const p = k.at(a, .2, .04); k.c.fillStyle = "rgba(255,255,255,.75)"; k.c.beginPath(); k.c.ellipse(p[0], p[1], k.px(.045), k.px(.02), 0, 0, Math.PI*2); k.c.fill(); }));
+    step(.8, 1, () => { k.pennant(-.38, .03, .062 + H, .16); k.pennant(.38, .03, .062 + H, .16); });
+  },
+  steel(k){   // a steel works: a blast furnace, sheds with saw-tooth roofs and striped chimneys
+    const {block, round, step, line, taper} = k, S = "#8f9aa3", R = "#9c5a40";
+    k.plate("#bdb6aa", () => {});
+    step(.12, .45, () => { block(-.4, .02, .5, .22, .037, .15, "#a9b4bc"); for (let n = 0; n < 5; n++) k.gable(-.4 + n*.1, -.3 + n*.1, .02, .24, .187, .07, n % 2 ? k.col : shade(k.col, -.15), "#a9b4bc"); });
+    step(.25, .6, () => { [[-.32, -.17], [-.18, -.2], [-.04, -.17]].forEach(([a, q], n) => { round(a, q, .035, .037, .55 + n*.08, "#e9e4dc", "#cfc8bd"); [.15, .3, .45].forEach(z => round(a, q, .036, z, z + .06, "#d9463c", "#b8382f")); }); });
+    step(.4, .75, () => { taper(.22, -.08, .1, .07, .037, .5, R, "#7a4430"); round(.22, -.08, .075, .5, .56, "#6d4a3a", "#55392d"); line([[.22, -.08, .56], [.08, -.15, .7], [.02, -.2, .7]], "#6d6a66", .03); line([[.3, -.05, .3], [.38, .08, .14]], "#6d6a66", .026); block(.32, .05, .1, .14, .037, .14, "#a9b4bc"); });
+    step(.6, .95, () => { [[-.32, .7], [-.18, .78], [-.04, .86]].forEach(([a, z], n) => [[0, 0, .05], [-.04, .07, .07], [-.1, .13, .09]].forEach(([da, dz, r]) => { const p = k.at(a + da, -.17, z + dz); k.c.fillStyle = "rgba(235,235,235,.85)"; k.c.beginPath(); k.c.arc(p[0], p[1], k.px(r), 0, Math.PI*2); k.c.fill(); })); });
+    step(.8, 1, () => k.pennant(.38, .24, .037, .22));
+  },
+  warship(k){   // Karwar: a retired warship, now a museum on the beach
+    const {block, shape, line, step} = k, H = "#7d8a96", D = "#5d6873";
+    k.plate(SAND, () => { shape([[-.395, .17, .038], [.395, .17, .038], [.395, .265, .038], [-.395, .265, .038]], WATER); });
+    step(.1, .4, () => [-.25, 0, .22].forEach(a => block(a - .025, -.07, .05, .14, .037, .08, "#c9c2b4")));
+    step(.2, .6, () => { const z0 = .117, z1 = .29, deck = [[-.36, -.09], [.26, -.09], [.42, 0], [.26, .09], [-.36, .09]];
+      shape([[-.36, .09, z0], [.26, .09, z0], [.42, 0, z0 + .06], [.42, 0, z1 + .03], [.26, .09, z1], [-.36, .09, z1]], k.lit(false, H)); shape([[.26, -.09, z0], [.42, 0, z0 + .06], [.42, 0, z1 + .03], [.26, -.09, z1]], k.lit(true, H)); shape([[-.36, -.09, z0], [-.36, .09, z0], [-.36, .09, z1], [-.36, -.09, z1]], k.lit(true, H));
+      shape([[-.36, .09, z0], [.26, .09, z0], [.42, 0, z0 + .06], [.42, 0, z0 + .09], [.26, .09, z0 + .03], [-.36, .09, z0 + .03]], "#a8473c");
+      shape(deck.map(([a, q], n) => [a, q, n === 2 ? z1 + .03 : z1]), "#9aa6b0"); });
+    step(.45, .8, () => { block(-.2, -.06, .24, .12, .29, .12, "#d9dee3"); block(-.14, -.05, .14, .1, .41, .08, "#e8ecef"); k.windows(false, .06, -.18, .02, 5, .025, .33, .03, "#3d4a55"); line([[-.07, 0, .49], [-.07, 0, .72]], D, .014); line([[-.12, 0, .64], [-.02, 0, .64]], D, .01); block(.12, -.03, .08, .06, .29, .05, D); line([[.2, 0, .32], [.34, 0, .34]], D, .016); });
+    step(.75, 1, () => { k.pennant(-.07, 0, .72, .14); k.pennant(-.38, .25, .037, .24); });
+  },
+  zeromile(k){   // Nagpur: the sandstone pillar at the middle of India, with four horses around it
+    const {block, step, c, at, px} = k, W = "#d9b07a", T = "#efd2a6", Hs = "#e9e3d8";
+    const horse = (a, q, face) => { block(a - .05, q - .035, .1, .07, .097, .03, T); const p = at(a, q, .127), s = px(.15); c.save(); c.translate(p[0], p[1]); c.scale(face, 1); c.fillStyle = Hs; c.strokeStyle = "#8a7a66"; c.lineWidth = Math.max(1, s*.05); c.lineJoin = "round";
+      c.beginPath(); c.moveTo(-s*.42, -s*.2); c.lineTo(-s*.38, -s*.62); c.quadraticCurveTo(-s*.1, -s*.78, s*.25, -s*.66); c.lineTo(s*.42, -s*1.05); c.lineTo(s*.66, -s*1.02); c.lineTo(s*.62, -s*.9); c.lineTo(s*.5, -s*.88); c.lineTo(s*.4, -s*.5);
+      c.lineTo(s*.36, 0); c.lineTo(s*.27, 0); c.lineTo(s*.24, -s*.4); c.lineTo(-s*.22, -s*.4); c.lineTo(-s*.26, 0); c.lineTo(-s*.35, 0); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-s*.4, -s*.58); c.quadraticCurveTo(-s*.6, -s*.5, -s*.55, -s*.2); c.stroke(); c.restore(); };
+    k.plate("#dccfb6", () => { block(-.3, -.22, .6, .44, .037, .03, "#c9b896"); block(-.22, -.16, .44, .32, .067, .03, "#d6c6a4"); });
+    step(.15, .5, () => { horse(-.16, -.12, -1); horse(.16, -.12, 1); });
+    step(.25, .7, () => { block(-.06, -.06, .12, .12, .097, .4, W); k.panel(false, .06, -.04, .04, .2, .38, "#c99d62"); k.panel(true, .06, -.04, .04, .2, .38, "#c99d62"); block(-.075, -.075, .15, .15, .497, .03, T); k.cone(0, 0, .527, .05, .1, T); });
+    step(.5, .85, () => { horse(-.16, .12, -1); horse(.16, .12, 1); });
+    step(.8, 1, () => k.pennant(.33, .22, .037, .2));
+  },
+  falls(k, look){   // a waterfall: a cliff, water pouring into a pool, spray and trees
+    const {shape, line, step, c, at, px} = k, rock = look.wall, top = .52;
+    k.plate(WATER, () => { [[-.33, .2, .05], [.3, .22, .04], [.36, -.05, .05]].forEach(([a, q, r]) => k.round(a, q, r, .036, .07, shade(rock, -.2), rock)); });
+    step(.1, .45, () => { const edge = [[-.42, -.06, top], [-.25, -.07, top + .06], [-.1, -.05, top - .03], [.08, -.06, top + .05], [.25, -.05, top - .02], [.42, -.06, top + .04]];
+      shape([[-.42, -.06, .04], [.42, -.06, .04], ...edge.slice().reverse()], k.lit(false, rock)); shape([[-.42, -.27, top], [.42, -.27, top], ...edge.slice().reverse()], shade(rock, .15));
+      for (let n = 0; n < 9; n++){ const a = -.38 + n*.095; line([[a, -.06, .08 + (n % 3)*.05], [a + .03, -.06, top - .08]], shade(rock, -.18), .006); } });
+    step(.35, .75, () => { [-.18, -.04, .1, .2].forEach((a, n) => { const w = n === 1 ? .05 : .03; shape([[a - w, -.055, top - .01], [a + w, -.055, top - .01], [a + w*1.4, -.04, .05], [a - w*1.4, -.04, .05]], "rgba(235,248,255,.92)"); line([[a, -.05, top - .02], [a, -.04, .06]], "rgba(140,200,230,.7)", .008); });
+      [[-.18, .4], [-.04, .5], [.1, .4], [.2, .35]].forEach(([a, s]) => { const p = at(a, .02, .06); c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.ellipse(p[0], p[1], px(.07*s*2), px(.03*s*2), 0, 0, Math.PI*2); c.fill(); }); });
+    step(.6, .95, () => { [[-.33, -.2], [.3, -.21], [-.05, -.22]].forEach(([a, q]) => k.tree(a, q, top, .06, "#3f8f4a")); });
+    step(.8, 1, () => k.pennant(.38, .23, .037, .22));
+  },
+  market(k){   // Imphal: a big market hall with wide sloping roofs and colorful stalls
+    const {block, hip, step, spread, line} = k, R = "#c0523f";
+    k.plate("#d9ccb3", () => {});
+    step(.12, .45, () => { spread(-.36, .36, 6, a => [-.2, .12].forEach(q => block(a - .012, q - .012, .024, .024, .037, .18, "#8a6a4a"))); });
+    step(.25, .6, () => { ["#f0b429", "#2f9e5b", "#e5484d", "#2f7fe0", "#ec7a2e"].forEach((color, n) => { const a = -.3 + n*.15; block(a - .05, -.05, .1, .1, .037, .06, "#e9dcc4"); block(a - .055, -.055, .11, .11, .097, .012, color); k.round(a, 0, .025, .109, .13, color, shade(color, .2)); }); });
+    step(.45, .8, () => { hip(-.42, .42, -.27, .17, .217, .2, R, .75); line([[-.42, .17, .217], [.42, .17, .217]], shade(R, -.3), .014); });
+    step(.6, .9, () => { block(-.16, -.08, .32, .1, .38, .06, "#e9dcc4"); hip(-.2, .2, -.12, .06, .44, .12, R, .5); });
+    step(.8, 1, () => { k.pennant(-.38, .25, .037, .2); k.pennant(.38, .25, .037, .2); });
+  },
+  skyline(k){   // Gurugram: glass towers of a business district, joined by a sky bridge
+    const {block, step, panel, line} = k, G = ["#5aa3c9", "#4a8fb7", "#79b9d6"];
+    const tower = (a, q, w, h, color) => { block(a - w, q - w, w*2, w*2, .037, h, color); [false, true].forEach(e => { const W = e ? a + w : q + w, m = e ? q : a; for (let z = .09; z < h; z += .06) panel(e, W, m - w, m + w, z, z + .008, "rgba(255,255,255,.8)"); [-.3, .3].forEach(u => panel(e, W, m + u*w*2 - .003, m + u*w*2 + .003, .037, .037 + h, "rgba(255,255,255,.5)")); }); block(a - w - .01, q - w - .01, w*2 + .02, w*2 + .02, .037 + h, .025, k.col); };
+    k.plate("#cfd6da", () => { k.tree(.35, .22, .037, .05); k.tree(-.36, .22, .037, .05); });
+    step(.12, .5, () => tower(-.2, -.12, .11, .68, G[1]));
+    step(.3, .65, () => { tower(.17, -.1, .1, .58, G[0]); block(-.1, -.14, .18, .05, .42, .05, "#e4eef3"); });
+    step(.45, .8, () => tower(-.02, .13, .09, .42, G[2]));
+    step(.7, 1, () => { line([[-.2, -.12, .74], [-.2, -.12, .86]], "#8794a0", .012); k.pennant(.17, -.1, .64, .14); });
   }
 };
-

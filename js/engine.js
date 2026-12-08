@@ -42,53 +42,39 @@ const INLAND_PAIR_SLOTS = [[25,26]];
 const LAYOUT_SLOTS = [...TRIO_SLOTS.flat(), ...COAST_SLOTS.flatMap(c => [c.beach, ...c.cities]), ...INLAND_PAIR_SLOTS.flat()];
 const BASE_LAYOUT = Object.fromEntries(LAYOUT_SLOTS.map(i => { const t = TILES[i]; return [i, t.type === "city" ? {name:t.name, code:t.code, price:t.price, g:t.g} : {name:t.name, code:t.code, region:t.region}]; }));
 const shuffled = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--){ const j = Math.floor(Math.random()*(k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
-/* Picks n of a region's cities at random. The first one, its star, is in STAR_CHANCE of the time. lead: the code of a city that is always in. */
-function pickCities(r, n, lead){
-  const must = r.cities.find(c => c[1] === lead); if (must) return [must, ...shuffled(r.cities.filter(c => c !== must)).slice(0, n - 1)];
+/* Picks n of a region's cities at random. The first one, its star, is in STAR_CHANCE of the time. */
+function pickCities(r, n){
   const [star, ...rest] = r.cities;
   return rest.length < n || Math.random() < STAR_CHANCE ? [star, ...shuffled(rest).slice(0, n - 1)] : shuffled(rest).slice(0, n);
 }
 /* Deals PRICE_LIST out to the cities on this board: {code: price}. Each city's score mixes its place from smallest to
-   biggest with luck (PRICE_SURPRISE). The lowest score gets the lowest price on the list, and so on up.
-   hosts are the codes of the cities hosting a celebration. Every city is dealt its price as in a normal game first, so the
-   other cities cost what they always would. Then each host gets one of the highest prices on the list, times
-   CELEBRATION_PRICE, instead. */
-function dealPrices(cities, hosts = []){
+   biggest with luck (PRICE_SURPRISE). The lowest score gets the lowest price on the list, and so on up. */
+function dealPrices(cities){
   const bySize = shuffled(cities).sort((a, b) => a[2] - b[2]), last = cities.length - 1, list = PRICE_LIST.slice().sort((a, b) => a - b);
   const order = bySize.map((c, k) => ({code:c[1], score:(1 - PRICE_SURPRISE)*k/last + PRICE_SURPRISE*Math.random()})).sort((a, b) => a.score - b.score);
   const cheap = new Set(shuffled(cities).slice(0, Math.floor(Math.random()*(BARGAINS.max + 1))).map(c => c[1]));   // this game's bargains
   const out = {};
-  const top = shuffled(list.slice(-Math.max(1, hosts.length)));   // the festival prices: as many of the highest as there are hosts
   order.forEach((o, k) => {
-    const host = hosts.indexOf(o.code); let p = (host >= 0 ? top[host]*CELEBRATION_PRICE : list[k])*(1 + (Math.random()*2 - 1)*PRICE_JITTER);
-    if (host < 0 && cheap.has(o.code)) p *= BARGAINS.from + Math.random()*(BARGAINS.to - BARGAINS.from);
+    let p = list[k]*(1 + (Math.random()*2 - 1)*PRICE_JITTER);
+    if (cheap.has(o.code)) p *= BARGAINS.from + Math.random()*(BARGAINS.to - BARGAINS.from);
     out[o.code] = Math.max(40, Math.round(p/10)*10);
   });
   return out;
 }
-/* Which festival a new game celebrates: the id of one in CELEBRATIONS, or null for the plain board */
-function pickCelebration(){ return SHUFFLE_CITIES && Math.random() < CELEBRATION_CHANCE ? shuffled(Object.keys(CELEBRATIONS))[0] || null : null; }
-/* The festival game s celebrates, or null. Its host region must be on the board. */
-function celebrationOf(s){ const c = s && s.celebration && CELEBRATIONS[s.celebration]; return c && TILES.some(t => t.g === c.region) ? c : null; }
-/* True when city i hosts this game's celebration */
-function isHostCity(s, i){ const c = celebrationOf(s); return !!c && TILES[i].g === c.region; }
-/* A new board: picks a region for every slot (no region twice), then its cities and beach, then the prices.
-   party: the CELEBRATIONS entry this game celebrates. Its region gets a random slot that fits. */
-function makeLayout(party){
+/* A new board: picks a region for every slot (no region twice), then its cities and beach, then the prices */
+function makeLayout(){
   const slots = [...COAST_SLOTS, ...TRIO_SLOTS.map(cities => ({cities})), ...INLAND_PAIR_SLOTS.map(cities => ({cities}))];
   const free = shuffled(REGIONS), L = {}, all = [], fits = (r, slot) => !!(r.beaches && r.beaches.length) === (slot.beach != null) && r.cities.length >= slot.cities.length;
-  const host = party && region(party.region), home = host && shuffled(slots.filter(slot => fits(host, slot)))[0];
-  if (party && !home){ console.warn(party.name + " has no host region that fits the board."); return null; }
   /* the biggest slots choose first, so a region with only two cities can't be left for a three-city slot */
   for (const slot of slots.sort((a, b) => b.cities.length - a.cities.length)){
-    const k = free.findIndex(r => slot === home ? r === host : r !== host && fits(r, slot));
+    const k = free.findIndex(r => fits(r, slot));
     if (k < 0){ console.warn("REGIONS don't fill the board. Using the default board."); return null; }
-    const r = free.splice(k, 1)[0], cities = shuffled(pickCities(r, slot.cities.length, r === host ? party.lead : null));
+    const r = free.splice(k, 1)[0], cities = shuffled(pickCities(r, slot.cities.length));
     cities.forEach((c, j) => { L[slot.cities[j]] = {name:c[0], code:c[1], g:r.id}; }); all.push(...cities);
     if (slot.beach != null){ const b = shuffled(r.beaches)[0]; L[slot.beach] = {name:b[0], code:b[1], region:r.id}; }
   }
   if (PRICE_LIST.length !== all.length){ console.warn("PRICE_LIST needs " + all.length + " prices, one per city. Using the default board."); return null; }
-  const dealt = dealPrices(all, host ? Object.values(L).filter(t => t.g === host.id).map(t => t.code) : []);
+  const dealt = dealPrices(all);
   Object.values(L).forEach(t => { if (t.g) t.price = dealt[t.code]; });
   return L;
 }
@@ -246,13 +232,12 @@ function handOver(s, p, msg){ p.bot = true; p.left = true; p.missed = 0; say(s, 
 function startGame(s){
   const R = rules(s); s.rules = R; applyLayout(s.layout); s.moveAt = Date.now();
   s.players.forEach(p => { p.cash = R.startCash; });
-  const party = celebrationOf(s); if (party) say(s, `${party.name}! ${regionCities(party.region)} host the celebrations. They cost more and earn more rent.`);
   pickFestivals(s); s.endsAt = R.playTime ? Date.now() + R.playTime*60000 : null;
 }
 /* Picks the festival cities once, when the game starts. They stay for the whole game. */
 function pickFestivals(s){
   const F = FESTIVALS, count = rules(s).festivals; s.festivals = []; if (!count) return;
-  const pool = TILES.map((t, i) => i).filter(i => TILES[i].type === "city" && !isHostCity(s, i));   // cities hosting a celebration are dear enough already
+  const pool = TILES.map((t, i) => i).filter(i => TILES[i].type === "city");
   for (let k = pool.length - 1; k > 0; k--){ const j = Math.floor(Math.random()*(k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
   s.festivals = pool.slice(0, count).sort((a, b) => a - b);
   const names = s.festivals.map(i => TILES[i].name), list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
@@ -309,7 +294,7 @@ function giftTargets(s, p){ return s.players.filter(o => o.id !== p.id && !o.ban
 /* Rival cities the Earthquake card can wipe out: any rival city that isn't a Hotel (beaches are safe) */
 function quakeOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && st.l < 5; }); }
 /* The Grand Expo is a carnival of its own, so it can only go to a city of yours that doesn't already host a festival */
-function expoOptions(s, p){ return owned(s, p.id).filter(i => TILES[i].type === "city" && !(s.festivals || []).includes(i) && !isHostCity(s, i)); }
+function expoOptions(s, p){ return owned(s, p.id).filter(i => TILES[i].type === "city" && !(s.festivals || []).includes(i)); }
 /* Rival cities the Blackout card can cut the power in: any level, Hotels and landmarks too, but not one that is already dark (beaches are safe) */
 function blackoutOptions(s, p){ return Object.keys(s.own).map(Number).filter(i => { const st = s.own[i], o = byId(s, st.o); return TILES[i].type === "city" && st.o !== p.id && o && !o.bankrupt && !safe(s, o) && !(s.blackouts && s.blackouts[i]); }); }
 const CHANCE_PICKS = {freebuild:freeBuildOptions, forcebuy:forceSaleOptions, demolish:demolishOptions, gift:giftOptions, quake:quakeOptions, blackout:blackoutOptions};
@@ -512,7 +497,7 @@ function act(s0, a){
     }
     case "expo": {
       if (s.phase !== "act" || !s.pending || s.pending.k !== "expo") return E("No expo to host.");
-      if (!expoOptions(s, p).includes(a.tile)) return E((s.festivals || []).includes(a.tile) || isHostCity(s, a.tile) ? "That city already hosts a festival." : "Pick one of your own cities.");
+      if (!expoOptions(s, p).includes(a.tile)) return E((s.festivals || []).includes(a.tile) ? "That city already hosts a festival." : "Pick one of your own cities.");
       s.expo = a.tile; say(s, `${p.name} brought the Grand Expo to ${TILES[a.tile].name}. Rent there is doubled.`); finish(s); break;
     }
     case "freebuild": {
@@ -625,8 +610,7 @@ function botAction(s){
 }
 function mkPlayer(id, name, seat, bot, look){ return {id, name, color:PCOLORS[seat], look:look ?? seat, cash:START_CASH, pos:0, laps:0, jail:0, flight:false, passes:0, bankrupt:false, bot:!!bot}; }
 function newState(players, extra){
-  const celebration = pickCelebration(), festive = celebration && makeLayout(CELEBRATIONS[celebration]);
-  const s = Object.assign({celebration:festive ? celebration : null, layout:festive || (SHUFFLE_CITIES ? makeLayout() : null), status:"playing", players, own:{}, expo:null, turn:0, phase:"roll", pending:null, dice:[3,4], rollId:0, doubles:0, extra:false, log:[], rev:1, moveSeq:0, cardSeq:0, round:1, card:null, festivals:[], blackouts:{}, epidemics:{}}, extra||{});
+  const s = Object.assign({layout:SHUFFLE_CITIES ? makeLayout() : null, status:"playing", players, own:{}, expo:null, turn:0, phase:"roll", pending:null, dice:[3,4], rollId:0, doubles:0, extra:false, log:[], rev:1, moveSeq:0, cardSeq:0, round:1, card:null, festivals:[], blackouts:{}, epidemics:{}}, extra||{});
   s.rules = Object.assign({}, DEFAULT_SETTINGS, s.rules); applyLayout(s.layout);
   if (s.status === "playing") startGame(s);   // online rooms start from the lobby with startGame()
   return s;

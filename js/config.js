@@ -89,31 +89,6 @@ const LANDMARKS = {
   PTA: {name:"Qila Mubarak", style:"tiers", wall:"#e3c08f"},                                                 // Patiala
   BHJ: {name:"Prag Mahal", style:"tiers", wall:"#d9b48f"}                                                    // Bhuj
 };
-/* How House 3 looks in each region. style is the drawing (HOUSE_ART in js/landmarks.js): towers, haveli, chalet, stilts,
-   deco, tiled, villa, farmhouse, painted or terrace. The rest are its colors. A region that isn't listed gets the
-   plain House 3. Roofs, awnings and flags always take the owner's color. */
-const REGION_HOUSES = {
-  capital:     {style:"towers", wall:"#6fb1d6", window:"#2c5577"},
-  up:          {style:"haveli", wall:"#f1e2bd", window:"#7a5a3a"},
-  rajasthan:   {style:"haveli", wall:"#e3aa62", window:"#7a4328"},
-  punjab:      {style:"farmhouse", wall:"#d98d66", window:"#a9d8ea", trim:"#fff3df"},
-  himalayas:   {style:"chalet", wall:"#b4783f", window:"#ffd77a"},
-  kashmir:     {style:"chalet", wall:"#8f5f3f", window:"#bfe3f5"},
-  central:     {style:"haveli", wall:"#c9c5d6", window:"#54506e"},
-  east:        {style:"painted", wall:"#c9763f", band:"#5b2d1a"},
-  northeast:   {style:"stilts", wall:"#e6c98a", window:"#6b4a2a"},
-  deccan:      {style:"towers", wall:"#58b8a4", window:"#1f5f58"},
-  maharashtra: {style:"deco", wall:"#f6d9a8", window:"#4e7f96", trim:"#fff8ea"},
-  tamilnadu:   {style:"tiled", wall:"#f3dfa8", window:"#3e7f6c", trim:"#8a4b2c", floor:"#a8483c", pillars:8},
-  kerala:      {style:"tiled", wall:"#fffaf0", window:"#7a4a28", trim:"#7a4a28", gable:"#8a5530", pillars:6},
-  gujarat:     {style:"haveli", wall:"#9fd0c4", window:"#6b3f2a", trim:"#b77a48"},
-  goa:         {style:"villa", wall:"#f2c14e", trim:"#ffffff", shutter:"#2f7f9c"},
-  andhra:      {style:"terrace", wall:"#fbf6ec", window:"#5f9fb8", trim:"#e6ddca"},
-  odisha:      {style:"painted", wall:"#b5533c", band:"#3a2a1c", window:"#e0a83c", thatch:"#b99a5e"},
-  bengal:      {style:"villa", wall:"#c8604c", trim:"#fff3e0", shutter:"#2f7a56", flat:true},
-  karnataka:   {style:"tiled", wall:"#e9f0ea", window:"#3f6f8f", trim:"#f7f2e6", floor:"#7f8a86", pillars:5},
-  puducherry:  {style:"villa", wall:"#f4d774", trim:"#ffffff", shutter:"#8a949b", flat:true}
-};
 /* The game's public claude.ai link. Invites send friends here with the room code. */
 const SHARE_URL = "https://claude.ai/artifact/3iTp5tUrE5zy2dEtF1kwVr";
 /* Online rooms on your own site (Vercel): paste the web app config from the Firebase console here.
@@ -209,37 +184,6 @@ const PRICE_SURPRISE = .6, PRICE_JITTER = .15;
 /* Bargains: each game, 0 to max random cities (big or small) cost only from-to of their price (.4 to .6 = 40% to 60%).
    Building and rent there are lower too, since both follow the land price. Set max to 0 for no bargains. */
 const BARGAINS = {max:4, from:.4, to:.6};
-/* ================= CELEBRATIONS =================
-   A game can celebrate one of India's festivals from start to finish (not the same as the FESTIVALS flags above, which
-   double the rent in random cities). The board, its middle and the background get that festival's look, drawn in
-   js/celebrations.js. The host region is always on the board, its cities get the highest prices, so they earn more rent
-   too, and they never get the double-rent flags or the Grand Expo on top.
-   CELEBRATION_CHANCE is how often a game has one (.7 = 7 games out of 10). The rest are the plain board. 0 turns them off.
-   CELEBRATION_PRICE multiplies the host cities' prices once they have the highest ones (1.1 = 10% more). The other cities
-   cost what they would in a game without a festival.
-   To leave a festival out, remove its line. Each one has:
-     name, greeting   shown on the card when the game starts and in the menu
-     region, lead     the host region, and the city (by code) that is always on the board
-     sky, night       the background in light and dark mode: [middle, edges]. Keep them soft, so the board stands out
-     grass, colors    the middle of the board, and the colors of the decorations
-     scene, drift, ground, rim, prop   which drawings it uses: SCENES, DRIFTS, GROUNDS, RIMS and MOTIFS in celebrations.js
-   Please don't add gods, idols or places of worship, since tiles get hit by earthquakes and meteors. */
-const CELEBRATION_CHANCE = .7, CELEBRATION_PRICE = 1.1;
-const CELEBRATIONS = {
-  durga:     {name:"Durga Puja", greeting:"HAPPY DURGA PUJA!", region:"bengal", lead:"CCU", sky:["#f6fcff", "#cde6f6"], night:["#1d3a4d", "#12242f"], grass:"#93cd74", colors:["#d62839", "#ffffff", "#f2b51c", "#e8590c"], scene:"kash", drift:"shiuli", ground:"alpona", rim:"saree", prop:"dhak"},
-  diwali:    {name:"Diwali", greeting:"HAPPY DIWALI!", region:"up", lead:"LKO", sky:["#fff8e6", "#f5dfe9"], night:["#332650", "#191532"], grass:"#86c06d", colors:["#f59e0b", "#e0317a", "#8b4fd8", "#fde047"], scene:"lanterns", drift:"lanterns", ground:"rangoli", rim:"lights", prop:"diya"},
-  holi:      {name:"Holi", greeting:"HAPPY HOLI!", region:"rajasthan", lead:"JAI", sky:["#fffafd", "#e6ecfb"], night:["#33304f", "#1b1d35"], grass:"#a3d67c", colors:["#ec4899", "#facc15", "#38bdf8", "#4cc46a", "#a855f7"], scene:"powder", drift:"powder", ground:"splashes", rim:"flags", prop:"gulal"},
-  ganesh:    {name:"Ganesh Chaturthi", greeting:"HAPPY GANESH CHATURTHI!", region:"maharashtra", lead:"BOM", sky:["#fffaec", "#ffe3c4"], night:["#45301f", "#261a14"], grass:"#93c96c", colors:["#ff8a1f", "#ffc61a", "#d93a3f", "#2fa84f"], scene:"marigolds", drift:"petals", ground:"marigold", rim:"marigolds", prop:"modak"},
-  onam:      {name:"Onam", greeting:"HAPPY ONAM!", region:"kerala", lead:"COK", sky:["#fffdec", "#d3eed9"], night:["#1f4237", "#12271f"], grass:"#86c96e", colors:["#f7b500", "#f97316", "#d9304f", "#ffffff", "#8b4fd8"], scene:"backwater", drift:"petals", ground:"pookalam", rim:"leaves", prop:"umbrella"},
-  tulip:     {name:"Tulip Festival", greeting:"WELCOME TO THE TULIP FESTIVAL!", region:"kashmir", lead:"SXR", sky:["#fbfaff", "#d5e5f8"], night:["#2b3656", "#171f37"], grass:"#93d07c", colors:["#e5484d", "#ffb703", "#ff7ab6", "#8b5fd6", "#ffffff"], scene:"mountains", drift:"petals", ground:"tulips", rim:"flowers", prop:"tulip"},
-  pongal:    {name:"Pongal", greeting:"HAPPY PONGAL!", region:"tamilnadu", lead:"MAA", sky:["#fffbe3", "#ffe6b3"], night:["#453a1f", "#261f12"], grass:"#a0cd68", colors:["#e8452f", "#ffc61a", "#2f9e5b", "#ffffff"], scene:"harvest", drift:"leaves", ground:"kolam", rim:"leaves", prop:"pot"},
-  navratri:  {name:"Navratri", greeting:"HAPPY NAVRATRI!", region:"gujarat", lead:"AMD", sky:["#fff7f9", "#e6e0fb"], night:["#3a2850", "#1e1630"], grass:"#92ca74", colors:["#d9246c", "#f7a823", "#1f9c8c", "#6f45d8"], scene:"bunting", drift:"sparkles", ground:"garba", rim:"mirrors", prop:"dandiya"},
-  baisakhi:  {name:"Baisakhi", greeting:"HAPPY BAISAKHI!", region:"punjab", lead:"ATQ", sky:["#fffde8", "#e0f1c4"], night:["#3a4220", "#1f2613"], grass:"#acd06a", colors:["#f0a51a", "#e8452f", "#2f7fe0", "#2f9e5b"], scene:"wheat", drift:"petals", ground:"fields", rim:"flags", prop:"wheat"},
-  chhath:    {name:"Chhath Puja", greeting:"HAPPY CHHATH PUJA!", region:"east", lead:"PAT", sky:["#fff6e6", "#ffd9bd"], night:["#4a3030", "#271c22"], grass:"#95c86e", colors:["#f97316", "#ffc61a", "#d93a3f", "#2f9e5b"], scene:"sunrise", drift:"petals", ground:"sun", rim:"marigolds", prop:"basket"},
-  eid:       {name:"Eid", greeting:"EID MUBARAK!", region:"deccan", lead:"HYD", sky:["#f5fdfa", "#d4e8ea"], night:["#1c4046", "#10252d"], grass:"#86c67a", colors:["#1f9c7c", "#f2b51c", "#ffffff", "#6f5cd6"], scene:"moon", drift:"sparkles", ground:"stars", rim:"lights", prop:"lantern"},
-  christmas: {name:"Christmas", greeting:"MERRY CHRISTMAS!", region:"northeast", lead:"SHL", sky:["#f8fdfb", "#d7e9f2"], night:["#1f3d42", "#122429"], grass:"#86c780", colors:["#d62839", "#1f8a4c", "#f2b51c", "#ffffff"], scene:"pines", drift:"snow", ground:"star", rim:"lights", prop:"tree"},
-  carnival:  {name:"Goa Carnival", greeting:"VIVA CARNIVAL!", region:"goa", lead:"GOI", sky:["#f4feff", "#fbe0ee"], night:["#2f3157", "#191a35"], grass:"#92d07c", colors:["#f0418a", "#ffc61a", "#22b8cf", "#7c5cd6", "#ff7a3d"], scene:"balloons", drift:"confetti", ground:"party", rim:"flags", prop:"mask"}
-};
 /* The one tax tile charges this share of what all your cities and beaches are worth (what you paid for them). No property, no tax. */
 const TAX_RATE = .1;
 const SIDES = [[1,2,3,5,6,7],[9,10,12,14,15],[17,19,20,22,23],[25,26,30,31]];
@@ -310,7 +254,7 @@ const FACING_BY_SIDE = ["left", "right", "left", "right"];
    See assets/README.md for sizes and anchoring. Paths are relative to index.html. */
 const ASSETS = {
   characters: { 0: null, 1: null, 2: null, 3: null, 4: null, 5: null, 6: null, 7: null, 8: null, 9: null, 10: null, 11: null }, // one per CHARACTERS entry, drawn facing bottom-right, e.g. "assets/characters/char-0.png"
-  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3 (in every region), 5 Hotel
+  buildings:  { 1: null, 2: null, 3: null, 4: null, 5: null }, // 1 Land, 2 House 1, 3 House 2, 4 House 3, 5 Hotel
   landmarks:  {},  // landmark pictures by city code, e.g. CCU: "assets/landmarks/victoria-memorial.png"
   props:      { pine: null, palm: null, money: null },
   cards:      {}   // Chance card pictures by card id, e.g. shield: "assets/cards/shield.png" (shown at 240 x 170)

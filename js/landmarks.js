@@ -1,7 +1,6 @@
 "use strict";
-/* ================= LANDMARKS AND REGIONAL HOUSES =================
+/* ================= LANDMARKS =================
    The top building of a city is its own landmark when it has one (LANDMARKS in config.js), otherwise the Hotel.
-   House 3, the building just below it, looks different in every region (REGION_HOUSES in config.js).
    Everything here is drawn in code, piece by piece: each drop(piece(b, from, to), ...) is one piece that falls into place
    while the building goes up, and floats away when it is taken apart. (b is the build progress, see drop() in render.js.)
 
@@ -13,8 +12,8 @@
    Things nearer the viewer (bigger a + q) are drawn later. */
 const LANDMARK_SIZE = 1.08, GOLD = "#f0b429", WATER = "#4fbfe3", LAWN = "#86c56a", SAND = "#f1d9a0", WOOD = "#5b4636";
 
-/* What tile i builds: {top: its landmark or undefined, house: its region's House 3} */
-function cityLook(i){ const t = TILES[i]; return {code:t.code, top:LANDMARKS[t.code], house:REGION_HOUSES[t.g]}; }
+/* What tile i builds: {top: its landmark, or undefined for the Hotel} */
+function cityLook(i){ const t = TILES[i]; return {code:t.code, top:LANDMARKS[t.code]}; }
 
 /* Finished buildings don't change, so each one is drawn once, kept as a picture and reused on every frame (much faster on
    phones). key says what it looks like; draw() draws it. Buildings going up or coming apart are always drawn live. */
@@ -448,107 +447,3 @@ const LANDMARK_ART = {
   }
 };
 
-/* ================= HOUSE 3, REGION BY REGION =================
-   look is the region's REGION_HOUSES entry: style picks the drawing, wall, trim and window the colors.
-   Roofs, awnings or flags take the owner's color, so you can still see whose it is. */
-function regionHouse(X, Y, col, along, b, look){ HOUSE_ART[look.style](buildKit(X, Y, col, along, b, look, HOUSE_SIZE), look); }
-const HOUSE_SIZE = 1;
-const HOUSE_ART = {
-  towers(k, look){   // two glass towers with a cafe between them
-    const {block, step, col, win} = k, glass = look.wall;
-    const tower = (a, q, w, h) => { block(a - w, q - w, w*2, w*2, .035, h, glass); [false, true].forEach(e => { const W = e ? a + w : q + w, m = e ? q : a;
-        for (let z = .085; z < h; z += .075) k.panel(e, W, m - w, m + w, z, z + .012, "#ffffff"); [-.34, .34].forEach(u => k.panel(e, W, m + u*w*2 - .004, m + u*w*2 + .004, .035, .035 + h, "rgba(255,255,255,.65)")); });
-      k.shape([[a - w*.9, q + w, .1], [a - w*.3, q + w, .1], [a + w*.5, q + w, h], [a - w*.1, q + w, h]], "rgba(255,255,255,.22)"); block(a - w - .012, q - w - .012, w*2 + .024, w*2 + .024, .035 + h, .03, col); };
-    k.plate("#cfd6da", () => { k.tree(.36, .2, .037, .05); k.tree(-.05, .22, .037, .05); });
-    step(.15, .6, () => tower(-.21, -.03, .125, .52));
-    step(.5, .8, () => k.line([[-.21, -.03, .585], [-.21, -.03, .7]], "#8794a0", .014));
-    step(.35, .7, () => { block(-.1, -.02, .22, .12, .035, .1, "#fff6e6"); k.windows(false, .1, -.04, .07, 2, .08, .05, .055, win); });
-    step(.45, .85, () => tower(.22, -.02, .105, .36));
-    step(.75, 1, () => { block(-.1, .1, .22, .05, .13, .016, col); k.pennant(.22, -.02, .425, .14); });
-  },
-  haveli(k, look){   // a sandstone mansion with hanging balconies and a rooftop pavilion
-    const {block, arch, arches, step, wall, trim, col, win} = k;
-    k.plate(null, () => block(-.39, -.24, .78, .46, .035, .025, shade(wall, -.15)));
-    step(.12, .5, () => { block(-.34, -.18, .68, .33, .06, .2, wall); arches(false, .15, -.26, -.14, 2, .055, .1, .12); arches(false, .15, .14, .26, 2, .055, .1, .12); arches(true, .34, -.1, .07, 2, .055, .1, .12); arch(false, .15, 0, .145, .06, .185, trim); arch(false, .15, 0, .1, .06, .15, win); block(-.355, -.195, .71, .36, .26, .02, trim); });
-    step(.35, .72, () => { block(-.25, -.15, .5, .26, .28, .16, wall); arches(true, .25, -.07, .05, 2, .05, .31, .1); block(-.265, -.165, .53, .29, .44, .02, trim); });
-    /* hanging balconies */
-    step(.5, .85, () => [-.14, .14].forEach(a => { block(a - .065, .11, .13, .05, .3, .025, trim); block(a - .055, .11, .11, .04, .325, .09, shade(wall, .12)); k.spread(a - .03, a + .03, 2, m => arch(false, .15, m, .038, .335, .07, win)); block(a - .07, .1, .14, .065, .415, .014, col); k.cupola(a, .13, .429, .038, .045, col); }));
-    step(.65, 1, () => { k.pavilion(-.19, -.1, .46); k.pavilion(.19, -.1, .46); k.battlements(false, .11, -.06, .06, 3, .46, trim); k.pennant(.3, .1, .28, .2); });
-  },
-  chalet(k, look){   // a stone and timber mountain house, snow on its steep roof
-    const {block, cross, panel, step, wall, col, win, shape} = k;
-    k.plate(LAWN, () => { [[-.36, -.16, .075], [.37, -.18, .06], [.36, .15, .06]].forEach(([a, q, s]) => { const p = k.at(a, q, .037); for (let n = 0; n < 3; n++){ const w = k.px(s*(1.100 - n*.28)), y = p[1] - k.px(s*(.5 + n*.95)); poly([[p[0] - w, y], [p[0], y - k.px(s*1.700)], [p[0] + w, y]], shade("#2f8f4e", n*.07)); } }); });
-    step(.12, .45, () => { block(-.26, -.17, .5, .33, .037, .14, "#a7a59c"); [[-.2, .08], [-.1, .13], [.06, .07], [.17, .12], [-.02, .05]].forEach(([a, z]) => panel(false, .16, a - .03, a + .03, z, z + .025, "#8f8d85")); panel(false, .16, .03, .1, .037, .155, "#5b3d2a"); k.windows(true, .24, -.09, .07, 2, .06, .075, .06, win); });
-    step(.3, .65, () => { block(-.27, -.18, .52, .35, .177, .15, wall); for (let z = .205; z < .32; z += .03){ k.line([[-.27, .17, z], [.25, .17, z]], shade(wall, -.35), .006); } k.spread(-.16, .14, 3, a => { panel(false, .17, a - .042, a + .042, .215, .3, "#fff6e6"); panel(false, .17, a - .032, a + .032, .222, .293, win); }); k.windows(true, .25, -.09, .08, 2, .06, .22, .07, win); });
-    step(.5, .85, () => { block(.1, -.12, .055, .055, .42, .26, "#8d8378"); cross(-.335, .315, -.23, .225, .31, .34, col, wall); k.disc(false, .226, -.01, .44, .045, "#fff6e6"); k.disc(false, .226, -.01, .44, .034, win); });
-    step(.65, .95, () => { /* snow along the ridge and the edges */ shape([[-.1, -.23, .555], [-.01, -.23, .652], [-.01, .228, .652], [-.1, .228, .555]], "#ffffff"); shape([[.08, -.23, .555], [-.01, -.23, .652], [-.01, .228, .652], [.03, .228, .605], [.055, .1, .58], [.07, 0, .567], [.06, -.12, .575]], "#f1f7fb"); k.line([[-.335, .228, .31], [-.01, .228, .65], [.315, .228, .31]], "#ffffff", .026); });
-    step(.75, 1, () => { block(-.22, .17, .43, .055, .185, .014, "#8a5a34"); k.spread(-.21, .2, 9, a => k.line([[a, .225, .199], [a, .225, .245]], "#8a5a34", .01)); k.line([[-.21, .225, .245], [.2, .225, .245]], "#8a5a34", .012); k.pennant(.3, .24, .037, .2); });
-  },
-  stilts(k, look){   // a bamboo house on stilts under a big thatched roof
-    const {block, line, panel, step, wall, col, win, hip} = k, B = "#8f6a3c";
-    k.plate(LAWN, () => { [[-.37, -.18], [.37, .18]].forEach(([a, q]) => { for (let n = -2; n <= 2; n++) line([[a, q, .037], [a + n*.018, q, .33 - Math.abs(n)*.05]], n % 2 ? "#4f9d4a" : "#6cb85c", .012); }); });
-    step(.1, .4, () => { [-.15, .13].forEach(q => k.spread(-.27, .27, 5, a => line([[a, q, .037], [a, q, .17]], B, .024))); });
-    step(.22, .55, () => { block(-.31, -.18, .62, .37, .165, .022, "#b98a56"); });
-    step(.35, .7, () => { block(-.25, -.15, .5, .25, .187, .16, wall); for (let n = 0; n < 12; n++) k.line([[-.23 + n*.042, .1, .19], [-.23 + n*.042, .1, .345]], shade(wall, -.22), .006); panel(false, .1, -.04, .04, .187, .325, "#5b3d2a"); k.windows(false, .1, -.16, .16, 2, .07, .235, .07, win); k.windows(true, .25, -.025, -.025, 1, .09, .235, .07, win); });
-    step(.5, .9, () => { hip(-.35, .35, -.23, .205, .335, .28, "#d6ab5e", .62); for (let n = 0; n <= 10; n++) line([[-.32 + n*.064, .2, .345], [-.2 + n*.04, -.005, .6]], "#b98a42", .006); line([[-.225, -.0125, .615], [.225, -.0125, .615]], col, .045); [[-.225, -1], [.225, 1]].forEach(([a, s]) => { line([[a, -.0125, .6], [a + s*.04, -.0125, .68]], "#8f6a3c", .016); line([[a, -.0125, .6], [a - s*.015, -.0125, .69]], "#8f6a3c", .016); }); });
-    step(.65, 1, () => { k.spread(-.29, .29, 9, a => { if (Math.abs(a) > .06) line([[a, .18, .187], [a, .18, .235]], B, .01); }); line([[-.3, .18, .235], [-.06, .18, .235]], B, .012); line([[.06, .18, .235], [.3, .18, .235]], B, .012); [-.035, .035].forEach(a => line([[a, .255, .04], [a, .185, .185]], B, .014)); [.07, .11, .15].forEach((z, n) => line([[-.035, .242 - n*.02, z], [.035, .242 - n*.02, z]], B, .012)); panel(false, .102, -.045, .045, .3, .33, col); k.pennant(.33, .23, .037, .2); });
-  },
-  deco(k, look){   // an Art Deco block with a rounded corner, long balconies and a stepped tower
-    const {block, round, panel, step, wall, trim, col, win} = k;
-    k.plate("#d6d2c6");
-    step(.12, .55, () => { block(-.33, -.17, .56, .31, .035, .4, wall); [.09, .215, .34].forEach(z => { k.windows(false, .14, -.27, .13, 5, .055, z, .065, win); k.windows(true, .23, -.1, -.1, 1, .07, z, .065, win); }); });
-    step(.3, .65, () => { [.035, .165, .29].forEach((z, f) => { const top = [.165, .29, .415][f]; round(.2, 0, .14, z, top, wall, null); round(.2, 0, .142, z + .045, z + .105, win, null); [.25, .85, 1.450, 2.050].forEach(t => k.line([[.2 + Math.cos(t - .45)*.143, Math.sin(t - .45)*.143, z + .045], [.2 + Math.cos(t - .45)*.143, Math.sin(t - .45)*.143, z + .105]], trim, .008)); round(.2, 0, .152, top, top + .02, trim, trim); panel(false, .14, -.33, .08, top, top + .02, trim); }); });
-    step(.5, .8, () => { [.17, .295].forEach(z => { block(-.29, .14, .2, .05, z - .015, .014, trim); panel(false, .19, -.29, -.09, z, z + .035, col); }); block(-.345, -.185, .5, .34, .435, .02, trim); round(.2, 0, .155, .435, .455, trim, trim); });
-    step(.6, .95, () => { block(-.08, -.11, .18, .16, .455, .11, wall); k.spread(-.04, .06, 3, a => panel(false, .05, a - .01, a + .01, .47, .55, col)); block(-.05, -.085, .12, .11, .565, .06, wall); block(-.065, -.1, .15, .14, .625, .016, col); k.line([[.01, -.03, .64], [.01, -.03, .74]], "#8794a0", .014); });
-    step(.75, 1, () => { block(-.06, .14, .13, .09, .13, .018, col); panel(false, .141, -.035, .045, .035, .13, "#5b3d2a"); k.pennant(.33, .2, .037, .22); });
-  },
-  tiled(k, look){   // layered sloping roofs over a pillared veranda (the coast of the south)
-    const {block, hip, step, panel, wall, trim, col, win} = k;
-    k.plate(LAWN, () => { block(-.36, -.22, .72, .44, .037, .025, look.floor || "#b5674a"); });
-    step(.12, .45, () => { block(-.27, -.16, .54, .28, .062, .17, wall); panel(false, .12, -.035, .035, .062, .2, "#6b4327"); k.windows(false, .12, -.19, -.1, 2, .045, .12, .075, win); k.windows(false, .12, .1, .19, 2, .045, .12, .075, win); k.windows(true, .27, -.09, .05, 2, .05, .12, .075, win); });
-    step(.3, .6, () => { k.spread(-.33, .33, look.pillars || 6, a => { k.round(a, .19, .014, .062, .215, trim, trim); }); k.spread(-.17, .07, 3, q => k.round(.33, q, .014, .062, .215, trim, trim)); });
-    step(.45, .78, () => { hip(-.4, .4, -.265, .25, .215, .17, shade(col, -.06), .5); });
-    step(.6, .9, () => { block(-.18, -.095, .36, .16, .3, .13, wall); k.spread(-.12, .12, 4, a => { panel(false, .065, a - .022, a + .022, .34, .405, win); k.line([[a, .065, .34], [a, .065, .405]], trim, .006); }); k.windows(true, .18, -.05, .03, 2, .035, .34, .065, win); });
-    step(.72, 1, () => { if (look.gable){ k.gable(-.25, .25, -.15, .12, .43, .16, col, look.gable); k.disc(true, .25, -.015, .47, .022, win); } else hip(-.25, .25, -.15, .12, .43, .16, col, .5); k.finial(...k.at(-.12, -.015, .585), k.px(.06)); k.finial(...k.at(.12, -.015, .585), k.px(.06)); k.pennant(-.36, .25, .037, .18); });
-  },
-  villa(k, look){   // a colorful colonial villa: shutters, white trim, a balcony and an arched porch
-    const {block, bow, hip, step, panel, wall, trim, col} = k, sh = look.shutter;
-    const shut = (end, w, m, z) => { panel(end, w, m - .036, m + .036, z - .006, z + .096, trim); panel(end, w, m - .028, m, z, z + .09, sh); panel(end, w, m, m + .028, z, z + .09, shade(sh, -.18)); };
-    k.plate("#e3d8bf", () => { k.tree(-.37, .18, .037, .055); k.tree(.37, .19, .037, .045, "#d2588e"); });
-    step(.12, .5, () => { block(-.3, -.19, .6, .32, .037, .36, wall); [.085, .255].forEach(z => { [-.235, -.135, .135, .235].forEach(a => shut(false, .13, a, z)); [-.11, .04].forEach(q => shut(true, .3, q, z)); }); shut(false, .13, 0, .255); panel(false, .13, -.3, .3, .212, .226, trim); panel(true, .3, -.19, .13, .212, .226, trim); [-.295, .295].forEach(a => panel(false, .131, a - .012, a + .012, .037, .397, trim)); block(-.32, -.21, .64, .36, .397, .022, trim); });
-    step(.45, .82, () => { if (look.flat){ block(-.3, -.19, .6, .32, .419, .01, wall); k.spread(-.28, .28, 15, a => block(a - .007, .1, .014, .014, .419, .055, trim)); block(-.31, .095, .62, .025, .474, .014, trim); k.spread(-.16, .09, 7, q => block(.28, q - .007, .014, .014, .419, .055, trim)); block(.275, -.19, .025, .31, .474, .014, trim); k.cross(-.11, .11, .03, .135, .419, .13, col, wall); } else hip(-.345, .345, -.235, .175, .419, .19, col, .55); });
-    step(.35, .7, () => { block(-.1, .13, .2, .09, .037, .165, wall); bow(false, .22, 0, .125, .037, .14, trim); bow(false, .22, 0, .09, .037, .118, "#4b3422"); bow(true, .1, .175, .055, .037, .12, "#4b3422"); });
-    step(.6, .92, () => { block(-.115, .12, .23, .115, .202, .016, trim); k.spread(-.1, .1, 7, a => k.line([[a, .23, .218], [a, .23, .27]], trim, .01)); k.line([[-.11, .23, .27], [.11, .23, .27]], trim, .014); k.line([[.11, .13, .27], [.11, .23, .27]], trim, .014); });
-    step(.75, 1, () => k.pennant(look.flat ? -.28 : .3, look.flat ? -.1 : .23, look.flat ? .43 : .037, .24));
-  },
-  farmhouse(k, look){   // a Punjab farmhouse, with a water tank shaped like a football on the roof
-    const {block, step, panel, wall, trim, col, win, c} = k;
-    k.plate("#cfe08a", () => { for (let n = 0; n < 9; n++){ const a = -.36 + n*.09; k.line([[a, .225, .037], [a, .225, .1]], "#d9a92e", .016); } });
-    step(.12, .5, () => { block(-.33, -.19, .66, .34, .037, .2, wall); k.windows(false, .15, -.25, -.14, 2, .065, .11, .08, win); k.windows(false, .15, .16, .26, 2, .065, .11, .08, win); panel(false, .15, -.06, .03, .037, .19, "#6b4327"); k.windows(true, .33, -.1, .06, 2, .07, .11, .08, win); block(-.345, -.205, .69, .37, .237, .022, trim); });
-    step(.35, .7, () => { block(-.3, -.17, .38, .24, .259, .17, shade(wall, .12)); k.windows(false, .07, -.24, .01, 3, .06, .31, .08, win); k.windows(true, .08, -.06, -.06, 1, .08, .31, .08, win); block(-.315, -.185, .41, .27, .429, .02, trim); });
-    step(.5, .85, () => { k.spread(.13, .31, 5, a => k.line([[a, .14, .259], [a, .14, .315]], trim, .011)); k.line([[.11, .14, .315], [.32, .14, .315]], trim, .014); block(-.09, .15, .15, .07, .205, .018, col); [-.075, .04].forEach(a => block(a, .2, .014, .014, .037, .168, trim)); panel(false, .151, -.33, .33, .222, .236, col); panel(false, .071, -.3, .08, .413, .428, col); });
-    step(.6, 1, () => { [[-.16, -.08], [-.06, -.08], [-.16, .01], [-.06, .01]].forEach(([a, q]) => k.line([[a, q, .449], [a, q, .49]], "#7d858b", .012)); const p = k.at(-.11, -.035, .575), r = k.px(.12); c.fillStyle = "#ffffff"; c.beginPath(); c.arc(p[0], p[1], r, 0, Math.PI*2); c.fill();
-      c.save(); c.clip(); c.fillStyle = "#23282c"; [[0, 0, .3], [-.95, -.25, .34], [.95, -.25, .34], [-.6, .85, .34], [.6, .85, .34], [0, -1, .32]].forEach(([x, y, s]) => { c.beginPath(); for (let n = 0; n < 5; n++){ const t = -Math.PI/2 + n*Math.PI*.4; c.lineTo(p[0] + r*(x + Math.cos(t)*s), p[1] + r*(y + Math.sin(t)*s)); } c.closePath(); c.fill(); });
-      c.fillStyle = "rgba(0,0,0,.12)"; c.beginPath(); c.arc(p[0] + r*.75, p[1] + r*.3, r, 0, Math.PI*2); c.fill(); c.restore(); c.strokeStyle = "#5f676d"; c.lineWidth = k.px(.008); c.beginPath(); c.arc(p[0], p[1], r, 0, Math.PI*2); c.stroke(); k.pennant(.24, .02, .259, .24); });
-  },
-  painted(k, look){   // a mud house with white painted patterns under thatch
-    const {block, hip, step, panel, line, wall, col} = k, Wh = "#fff8ea";
-    k.plate("#d9b98a", () => { k.tree(.37, -.2, .037, .07); k.round(.35, .2, .03, .037, .085, "#b5653c", "#8a4a2a"); k.round(.28, .235, .022, .037, .07, "#b5653c", "#8a4a2a"); });
-    step(.12, .5, () => { block(-.35, -.19, .65, .37, .037, .035, shade(wall, -.25)); block(-.31, -.16, .57, .3, .072, .24, wall);
-      panel(false, .14, -.06, .02, .072, .225, look.window || "#3f6f8f"); line([[-.02, .14, .075], [-.02, .14, .225]], "#fff8ea", .006); panel(false, .14, -.31, .26, .075, .1, look.band); panel(true, .26, -.16, .14, .075, .1, look.band); });
-    step(.35, .7, () => { /* the paintings */ [-.235, -.135].forEach(a => { for (let n = 0; n < 8; n++){ const t = n*Math.PI/4; line([[a, .141, .18], [a + Math.cos(t)*.034, .141, .18 + Math.sin(t)*.034]], Wh, .009); } k.disc(false, .141, a, .18, .014, look.band); });
-      [.09, .14, .19].forEach(a => { line([[a, .141, .12], [a, .141, .19]], Wh, .009); line([[a - .02, .141, .205], [a, .141, .165], [a + .02, .141, .205]], Wh, .008); k.disc(false, .141, a, .222, .012, Wh); }); for (let n = 0; n < 13; n++) k.disc(false, .141, -.29 + n*.044, .112, .006, Wh);
-      k.spread(-.11, .09, 4, q => { line([[.261, q - .022, .14], [.261, q, .19], [.261, q + .022, .14]], Wh, .009); k.disc(true, .261, q, .215, .01, Wh); }); });
-    step(.5, .9, () => { hip(-.37, .32, -.22, .185, .312, .24, look.thatch || "#c9a05a", .45); for (let n = 0; n <= 10; n++) line([[-.345 + n*.064, .181, .32], [-.18 + n*.031, -.015, .54]], "rgba(120,80,30,.45)", .006); line([[-.365, .185, .315], [.315, .185, .315]], shade(look.thatch || "#c9a05a", -.25), .016); line([[-.18, -.0175, .553], [.13, -.0175, .553]], col, .05); });
-    step(.75, 1, () => { k.pennant(-.025, -.0175, .56, .2); panel(false, .143, -.07, .03, .228, .25, col); });
-  },
-  terrace(k, look){   // a white stepped house with roof gardens
-    const {block, step, panel, wall, trim, col, win, tree} = k;
-    const rail = (q, a0, a1, z) => { panel(false, q, a0, a1, z, z + .04, "rgba(170,220,235,.7)"); k.line([[a0, q, z + .04], [a1, q, z + .04]], "#8fa5b0", .008); };
-    k.plate(LAWN, () => { k.shape([[.08, .17, .039], [.37, .17, .039], [.37, .25, .039], [.08, .25, .039]], WATER); k.tree(-.37, .2, .037, .06); });
-    step(.12, .5, () => { block(-.34, -.2, .68, .34, .037, .17, wall); k.windows(false, .14, -.22, .22, 3, .12, .08, .09, win); panel(false, .14, -.07, -.015, .037, .17, "#8a5a34"); k.windows(true, .34, -.08, .05, 2, .09, .08, .09, win); block(-.355, -.215, .71, .37, .207, .02, col); });
-    step(.32, .68, () => { block(-.34, -.2, .46, .27, .227, .15, wall); k.windows(false, .07, -.25, .04, 3, .075, .265, .085, win); k.windows(true, .12, -.06, -.06, 1, .13, .265, .085, win); block(-.35, -.21, .48, .29, .377, .018, trim); });
-    step(.5, .82, () => { block(-.34, -.2, .24, .2, .395, .13, wall); k.windows(false, 0, -.28, -.16, 2, .065, .425, .075, win); k.windows(true, -.1, -.1, -.1, 1, .1, .425, .075, win); block(-.355, -.215, .27, .23, .525, .022, col); });
-    step(.65, 1, () => { rail(.06, -.09, .11, .395); rail(.14, .14, .34, .227); tree(.2, -.1, .227, .045); tree(.28, -.1, .227, .05, "#5bb04f"); tree(.28, .03, .227, .04, "#e0739c"); tree(-.02, -.1, .395, .04); block(-.3, -.14, .1, .07, .547, .012, "#2c5577"); k.pennant(.05, -.02, .395, .2); });
-  }
-};

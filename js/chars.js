@@ -38,6 +38,7 @@ const TYCOON_ART = [
 const tycoonArt = (() => {
   const OL = "rgba(48,32,26,.55)", PI2 = Math.PI*2;
   let K = null;   // the canvas being drawn on
+  let mood = null, moodT = 0;   // "cry" for a bankrupt player (draw's o.mood), and the time, for the tears
   /* --- tiny drawing helpers, all in character units --- */
   function fill(col, outline){ K.fillStyle = col; K.fill(); if (outline !== false){ K.strokeStyle = OL; K.lineWidth = 1.3; K.lineJoin = "round"; K.stroke(); } }
   function ell(x, y, rx, ry, rot){ K.beginPath(); K.ellipse(x, y, rx, ry, rot || 0, 0, PI2); }
@@ -143,7 +144,33 @@ const tycoonArt = (() => {
       ell(H.x + 23, H.y - 6, 12, 4, .12); fill(A.brim);
     }
   }
+  /* Crying (bankrupt): eyes squeezed shut, worried brows, a wobbly frown and tears running down. Glasses and beards stay on top. */
+  function cryFace(A, H){
+    const e1 = [H.x + 1, H.y + 2], e2 = [H.x + 14, H.y + 1], t = moodT, shades = A.eyes === "shades";
+    /* tears: a stream from each eye, and drops that run down and fall off */
+    [e1, e2].forEach(([x, y], i) => {
+      const top = shades ? y + 4.500 : y + 1.500; K.beginPath(); K.moveTo(x - 1.200, top); K.quadraticCurveTo(x - 2.400, top + 7, x - 1, top + 14); K.lineTo(x + 1.300, top + 14); K.quadraticCurveTo(x + 1, top + 7, x + 1.200, top); K.closePath(); fill("rgba(120,200,250,.85)", false);
+      for (let k = 0; k < 2; k++){ const ph = (t*1.300 + k*.5 + i*.27) % 1, dy = top + 2 + ph*20; K.globalAlpha = ph < .8 ? 1 : (1 - ph)/.2; K.beginPath(); K.moveTo(x, dy - 2.600); K.quadraticCurveTo(x + 1.800, dy + .3, x, dy + 1.700); K.quadraticCurveTo(x - 1.800, dy + .3, x, dy - 2.600); fill("#7cc8f5", false); K.globalAlpha = 1; } });
+    if (!shades){
+      [e1, e2].forEach(([x, y]) => { K.beginPath(); K.moveTo(x - 3.300, y - .5); K.quadraticCurveTo(x, y + 2.600, x + 3.300, y - .5); K.strokeStyle = "#2b1d16"; K.lineWidth = 1.600; K.lineCap = "round"; K.stroke(); });
+      /* brows up in the middle */
+      const brow = A.hairStyle === "wild" ? "#9a9aa3" : shade(A.hair, -.25);
+      line([[e1[0] - 4, e1[1] - 4], [e1[0] + 3.500, e1[1] - 6.500]], 1.500, brow); line([[e2[0] - 3.500, e2[1] - 6.500], [e2[0] + 4, e2[1] - 4]], 1.500, brow);
+    }
+    /* the mouth: open, turned down, trembling a little */
+    const w = Math.sin(t*14)*.4, mx = H.x + 9, my = H.y + 11.500;
+    K.beginPath(); K.moveTo(mx - 4.500, my + 1.500 + w); K.quadraticCurveTo(mx, my - 3.500, mx + 4.500, my + 1.500 - w); K.quadraticCurveTo(mx, my + .5, mx - 4.500, my + 1.500 + w); fill(A.lips ? "#b8232c" : "#6a2b20", false);
+    ell(H.x - 4, H.y + 8, 3.200, 2); fill("rgba(240,110,110,.45)", false); ell(H.x + 19, H.y + 7, 2.400, 1.800); fill("rgba(240,110,110,.45)", false);
+    if (shades){ rr(H.x - 4, H.y - 2, 10, 7.500, 3); fill("#1d1d22", false); rr(H.x + 9, H.y - 3, 12, 7.500, 3); fill("#1d1d22", false);
+      line([[H.x + 5, H.y], [H.x + 10, H.y - 1]], 1.300, "#1d1d22"); line([[H.x - 4, H.y], [H.x - 16, H.y + 1]], 1.300, "#1d1d22"); }
+    if (A.glasses){ K.strokeStyle = "#1d1d22"; K.lineWidth = 1.400; K.beginPath(); K.arc(e1[0], e1[1], 5, 0, PI2); K.moveTo(e2[0] + 5, e2[1]); K.arc(e2[0], e2[1], 5, 0, PI2); K.stroke();
+      line([[e1[0] + 5, e1[1]], [e2[0] - 5, e2[1]]], 1.200, "#1d1d22"); line([[e1[0] - 5, e1[1]], [H.x - 16, H.y + 1]], 1.200, "#1d1d22"); }
+    if (A.beard){ blob(at(H, [[-17, 2], [-15, 14], [-4, 23], [9, 25], [19, 16], [22, 4], [17, 8], [9, 13], [1, 11], [-8, 6]])); fill(A.hair);
+      ell(H.x + 9, H.y + 10, 3.200, 2); fill("#5a2a20", false); }
+    if (A.mustache){ ell(H.x + 5, H.y + 9, 5.500, 3, .45); fill(A.hair); ell(H.x + 14, H.y + 8.500, 5, 3, -.5); fill(A.hair); }
+  }
   function face(A, H){
+    if (mood === "cry") return cryFace(A, H);
     const e1 = [H.x + 1, H.y + 2], e2 = [H.x + 14, H.y + 1];
     if (A.eyes !== "shades"){
       const iris = {blue:"#2f7fe0", brown:"#6b3e1e"}[A.eyes];
@@ -274,7 +301,7 @@ const tycoonArt = (() => {
   function draw(c, x, y, h, look, o){
     o = o || {}; const id = ((look | 0) % TYCOON_ART.length + TYCOON_ART.length) % TYCOON_ART.length, A = TYCOON_ART[id];
     const t = o.t || 0, flip = o.facing === "left" ? -1 : 1, u = h/100;
-    c.save(); c.translate(x, y); c.scale(u, u); K = c;
+    c.save(); c.translate(x, y); c.scale(u, u); K = c; mood = o.mood || null; moodT = t;
     if (o.ring){ ell(0, 0, 25, 8.5); fill(o.ring + "55", false); K.strokeStyle = o.ring; K.lineWidth = 2.6; K.stroke(); }
     else { ell(0, 0, 22, 7); fill("rgba(0,0,0,.18)", false); }
     const img = typeof assetReady === "function" && assetReady("characters", id);

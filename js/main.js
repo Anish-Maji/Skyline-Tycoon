@@ -28,7 +28,7 @@ function setState(s, opts){
     app.lastTx = seq;
   }
   if (s.status === "playing" && s.rollId === 0 && (!prev || prev.status !== "playing" || (opts && opts.reset))){ board.celebrate(s.festivals);
-    if (Date.now() - (s.moveAt || 0) < 15000){ if (celebrationOf(s)) showPartyCard(s); else showFirstCard(s); } }   // a game that just started (not one reloaded later): show who goes first
+    if (Date.now() - (s.moveAt || 0) < 15000) showFirstCard(s); }   // a game that just started (not one reloaded later): show who goes first
   if (prev && !(opts && opts.reset) && s.expo != null && s.expo !== prev.expo) board.celebrate([s.expo], "GRAND EXPO!");   // the Expo's own flags go up   // a new game begins: festival flags pop up
   if (s.status === "playing" || s.status === "over"){
     if (prev && s.rollId !== app.lastRoll && app.lastRoll !== -1){ sfx("dice"); const d1 = $("d1"), d2 = $("d2"); d1.classList.remove("roll"); d2.classList.remove("roll"); void d1.offsetWidth; d1.classList.add("roll"); d2.classList.add("roll"); }
@@ -55,24 +55,7 @@ let cardT = null;
 const CARD_SHOW_MS = 4200, CARD_AFTER_MS = 350;   // how long the card stays, and the pause after the character lands
 /* True while a Chance card is waiting to show or is on screen. The next move waits for it. */
 let cardOpen = false;
-const cardBusy = () => cardOpen || bannerOpen || partyOpen || firstOpen || landingBusy() || Date.now() < poorUI.until || alertQ.length > 0;   // and the "not enough money" band
-/* ---------- Festival greeting ----------
-   A game that celebrates a festival opens with a card: the festival's picture, its greeting and the host cities. It stays
-   PARTY_CARD_MS (or until tapped), then the FIRST MOVE card follows. The first roll waits for both. */
-const PARTY_CARD_MS = 5200; let partyOpen = false, partyT = null;
-function showPartyCard(s){
-  const party = celebrationOf(s), el = $("partyCard"), W = innerWidth <= 640 ? 230 : 290; if (!party) return showFirstCard(s);
-  /* the festival's first color that is dark enough for white text */
-  const light = c => { const v = parseInt(c.slice(1), 16); return (.299*(v >> 16) + .587*((v >> 8) & 255) + .114*(v & 255))/255; };
-  $("pcCard").style.setProperty("--pc", party.colors.find(c => light(c) < .58) || party.colors[0]);
-  const pic = $("pcPic"); pic.innerHTML = ""; pic.appendChild(celebrationArt(party, W, Math.round(W*.62)));
-  $("pcTitle").textContent = party.greeting; $("pcText").textContent = `${regionCities(party.region)} host the celebrations. They cost more and earn more rent.`;
-  partyOpen = true; el.hidden = false; el.classList.remove("show", "leaving"); void el.offsetWidth; el.classList.add("show"); sfx("festival");
-  const close = () => { if (!partyOpen || el.classList.contains("leaving")) return; clearTimeout(partyT); el.classList.add("leaving");
-    setTimeout(() => { el.hidden = true; el.classList.remove("show", "leaving"); partyOpen = false;
-      if (app.s && app.s.status === "playing" && app.s.rollId === 0 && celebrationOf(app.s)) showFirstCard(app.s); else { render(); scheduleBot(); } }, 320); };   // not if they left meanwhile
-  el.onclick = close; clearTimeout(partyT); partyT = setTimeout(close, PARTY_CARD_MS);
-}
+const cardBusy = () => cardOpen || bannerOpen || firstOpen || landingBusy() || Date.now() < poorUI.until || alertQ.length > 0;   // and the "not enough money" band
 /* ---------- Who goes first ----------
    When a game starts, a card in the starting player's color pops up with their character and name, with stars and
    confetti around it. It stays FIRST_CARD_MS (or until tapped) and the first roll waits for it. */
@@ -171,27 +154,33 @@ function renderPlayers(){
   s.players.forEach((p, idx) => {
     const corner = CORNERS[idx % 4], d = document.createElement("div");
     d.className = `cp ${corner}` + (idx === shownTurn(s) && s.status === "playing" ? " turn" : "") + (p.bankrupt ? " out" : ""); d.style.setProperty("--pc", p.color);
-    const tag = p.bot ? "Bot" : (app.mode === "online" && p.id === app.me ? "You" : "");
+    const tags = [p.bot ? "Bot" : app.mode === "online" && p.id === app.me ? "You" : "", !p.laps && !p.bankrupt && s.status === "playing" ? "1st lap" : ""].filter(Boolean);
     const props = owned(s, p.id).length;
     const av = document.createElement("div"); av.className = "cp-av";
     const size = innerWidth <= 640 ? 46 : 68, facing = corner === "tl" || corner === "bl" ? "right" : "left";
     /* the picture fills the whole box (82 tall on desktop, 46 square on phones) with the face in the middle */
-    const avH = innerWidth <= 640 ? 46 : 82, avScale = innerWidth <= 640 ? 1.6 : 1.78, avLift = innerWidth <= 640 ? 1.3 : 1.38;
-    av.appendChild(tycoonArt.liveCanvas(size, avH, (c, t) => drawTycoon(c, size/2, avH/2 + size*avLift, size*avScale, p.look ?? idx, {facing, t:t + idx*1.3})));
+    const avH = innerWidth <= 640 ? 46 : 66, avScale = innerWidth <= 640 ? 1.6 : 1.78, avLift = innerWidth <= 640 ? 1.3 : 1.38;
+    av.appendChild(tycoonArt.liveCanvas(size, avH, (c, t) => drawTycoon(c, size/2, avH/2 + size*avLift, size*avScale, p.look ?? idx, {facing, t:t + idx*1.3, mood:p.bankrupt ? "cry" : null})));
     d.appendChild(av);
     if (canThrowAt(idx)){ av.classList.add("throwable"); av.title = `Throw a tomato at ${p.name}`; av.setAttribute("role", "button"); av.tabIndex = 0;
       av.onclick = () => throwTomato(idx); av.onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); throwTomato(idx); } }; }
     const info = document.createElement("div"); info.className = "cp-info";
-    info.innerHTML = `<div class="cp-name"></div><div class="cp-cash"></div><div class="cp-sub">${tag ? tag + " · " : ""}${props} ${props === 1 ? "property" : "properties"}${!p.laps && s.status === "playing" ? " · first lap" : ""}</div>`;
-    info.querySelector(".cp-name").textContent = p.name; info.querySelector(".cp-cash").textContent = p.bankrupt ? "Out" : moneyFull(shownCash(idx));
+    info.innerHTML = `<div class="cp-name"><span class="cp-nm"></span></div><div class="cp-cash"></div>`;
+    info.querySelector(".cp-nm").textContent = p.name; const cashEl = info.querySelector(".cp-cash"); cashEl.textContent = p.bankrupt ? "Bankrupt" : moneyFull(shownCash(idx)); cashEl.dataset.k = p.bankrupt ? "" : shownCash(idx);
+    info.title = `${p.name}: ${props} ${props === 1 ? "property" : "properties"}`;
     if (isHost() && s.status === "playing" && !p.bankrupt && p.id !== app.me){
       const b = document.createElement("button"); b.className = "mini"; b.textContent = "Remove";
       b.onclick = () => { if (b.dataset.confirm){ dispatch({t:"remove", pid:p.id}, true); } else { b.dataset.confirm = "1"; b.textContent = "Confirm remove"; setTimeout(() => { b.textContent = "Remove"; delete b.dataset.confirm; }, 3000); } };
       const row = document.createElement("div"); row.className = "cp-act"; row.appendChild(b); info.appendChild(row);
     }
     d.appendChild(info);
+    /* the dark box: how many cities and beaches they own */
+    const score = document.createElement("div"); score.className = "cp-score"; score.innerHTML = `<b>${p.bankrupt ? 0 : props}</b><small>owned</small>`; score.setAttribute("aria-label", `${props} ${props === 1 ? "property" : "properties"}`); d.appendChild(score);
     /* the panel and the icons of what they hold: under the panel, or above it for the two bottom panels */
     const slot = document.createElement("div"); slot.className = "cp-slot " + corner; const row = heldRow(p.id); slot.append(d, row); box.appendChild(slot);
+    /* the You, Bot and 1st lap tags sit in that row too, next to the smiley button */
+    row.style.setProperty("--pc", p.color); row.querySelectorAll(".cp-tag").forEach(e => e.remove());
+    tags.forEach(x => { const e = document.createElement("span"); e.className = "cp-tag"; e.textContent = x; row.appendChild(e); });
     if (idx === throwerIdx()) row.appendChild(reactBtn); else if (reactBtn.parentNode === row) reactBtn.remove();
   });
   if (reactFrom >= 0 && reactFrom !== throwerIdx()) closeReact();   // offline, it's someone else's turn now
@@ -226,9 +215,9 @@ setInterval(() => { if (!cardOpen && !board.busy()) renderHeld(); }, 150);
    So the payer's number drops when the cash stack starts moving, and the other player's goes up when it lands. */
 function shownCash(idx){ const p = app.s.players[idx]; return p.cash + board.cashPending(idx); }
 let shownKey = "";
-setInterval(() => { const s = app.s; if (!s || !s.players) return; const v = s.players.map((p, i) => p.bankrupt ? "Out" : moneyFull(shownCash(i)));
+setInterval(() => { const s = app.s; if (!s || !s.players) return; const v = s.players.map((p, i) => p.bankrupt ? "Bankrupt" : moneyFull(shownCash(i)));
   const key = v.join("|"); if (key === shownKey) return; shownKey = key;
-  document.querySelectorAll("#players .cp-cash").forEach((e, i) => { if (v[i] != null) e.textContent = v[i]; }); fitCash(); }, 100);
+  document.querySelectorAll("#players .cp-cash").forEach((e, i) => { if (v[i] != null){ e.textContent = v[i]; e.dataset.k = s.players[i].bankrupt ? "" : shownCash(i); } }); fitCash(); }, 100);
 /* ---------- Tomato throw ----------
    Tap another player's picture in their corner panel: a tomato flies from your picture in an arc and splats on theirs.
    Just for fun, no effect on the game. Online, throws go through a small side doc (sendFx, watchFx) so everyone sees them
@@ -347,8 +336,9 @@ function showReaction(idx, say){
   setTimeout(() => el.classList.add("gone"), REACT_SHOW_MS);
   setTimeout(() => { el.remove(); if (reactions[idx] === el) delete reactions[idx]; }, REACT_SHOW_MS + 300);
 }
-/* Full amounts can get long: shrink a corner panel's cash text until it fits */
-function fitCash(){ document.querySelectorAll(".cp-cash").forEach(e => { e.style.fontSize = ""; let f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth && f > 9){ f -= 1; e.style.fontSize = f + "px"; } }); }
+/* Full amounts can get long: shrink a card's cash text until it fits, and if it still does not, show the short form (₹12.35M, or Out for Bankrupt) */
+function fitCash(){ document.querySelectorAll(".cp-cash").forEach(e => { e.style.fontSize = ""; let f = parseFloat(getComputedStyle(e).fontSize); while (e.scrollWidth > e.clientWidth && f > 10){ f -= 1; e.style.fontSize = f + "px"; }
+  if (e.scrollWidth > e.clientWidth) e.textContent = e.dataset.k ? money(+e.dataset.k) : "Out"; }); }
 addEventListener("resize", fitCash);
 /* ---------- Chance pick timer ----------
    Free build, Force sale and Demolition can't be skipped. The player has PICK_MS to choose a city;
@@ -552,7 +542,6 @@ function buildPopup(s, p){
   const color = t.type === "city" ? GROUPS[t.g].color : BEACH_COLOR;
   $("bhead").style.background = color;
   const title = $("btitle"); title.textContent = t.name.toUpperCase();
-  if (isHostCity(s, i)){ const tag = document.createElement("small"); tag.textContent = `Hosting ${celebrationOf(s).name}`; title.appendChild(tag); }
   const lv = $("blevels"); lv.innerHTML = "";
   if (k === "takeover"){
     const owner = byId(s, st.o);
@@ -763,7 +752,6 @@ function rulesHtml(R){
     R.doublesAgain ? "Doubles: play the tile you land on (buy, build, pay or draw a Chance card), then roll again. Three doubles in a row strand you on Lost Island. Doubles also get you off Lost Island." : "Doubles get you off Lost Island. They don't give another roll.",
     `Landing on Lost Island strands you. Roll doubles or pay ${money(BAIL)} for a boat to leave. After three failed rolls you pay and go. An escape card frees you by itself, so you roll as normal on your next turn.`,
     !R.islandRent && "Players stuck on Lost Island can't collect rent.",
-    celebrationOf(app.s) ? `This game celebrates ${celebrationOf(app.s).name}. ${regionCities(celebrationOf(app.s).region)} host it, so they cost more and earn more rent all game.` : CELEBRATION_CHANCE > 0 && "Some games celebrate one of India's festivals from start to finish. Its host cities cost more and earn more rent.",
     R.festivals && `Every game starts with festivals in ${R.festivals === 1 ? "one random city" : R.festivals + " random cities"}. They last the whole game and double the rent there.`,
     "Chance cards can be Boosts (shield, free build, tax exemption, escape card), Setbacks (storm warning, fines, gift a city) or World events (earthquake, big earthquake, meteor shower, blackout, epidemic, force sale, world tour, demolition).",
     "Grand Expo doubles rent in a city you choose. The Airport lets you fly anywhere next turn.",
@@ -1129,7 +1117,7 @@ async function quitOnline(){
   leaveGame();
 }
 function leaveGame(){
-  hideCard(); if (partyOpen) $("partyCard").click();
+  hideCard();
   saveOffline();
   closeQS(); stopOnline(); app.mode = null; app.sel = -1; $("bmodal").hidden = true;
   setState(demoState(), {reset:true}); showHome();

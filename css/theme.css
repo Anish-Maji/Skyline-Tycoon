@@ -19,5 +19,6 @@
   --radius-lg: 12px;    /* pictures inside cards, room code, character tiles, level cards */
   --radius-xl: 16px;    /* home screen mode boxes, seat cards in the character picker */
   --radius-2xl: 18px;   /* big cards and panels: corner player panels, Chance card, buy popup, sell card, menus */
-  --radius-pill: 999px; /* fully round ends: chips, pill buttons, the Roll button, toasts */
+  --radius-pill: 999px;
+  --radius-card: 2px;   /* the player cards in the corners of the game, and their little tags */ /* fully round ends: chips, pill buttons, the Roll button, toasts */
 }

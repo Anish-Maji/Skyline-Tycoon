@@ -176,9 +176,7 @@ details.rules ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mut
 /* Full-screen game: the board fills the window, players sit in the four corners, moves happen in the middle. */
 body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
 .stage{position:fixed;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,var(--sky),var(--stage) 75%)}
-/* the festival picture behind the board (celebrations.js) */
-#backdrop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#board{position:relative;display:block;width:100%;height:100%;touch-action:manipulation}
+#board{display:block;width:100%;height:100%;touch-action:manipulation}
 .toolbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;z-index:5}
 .toolbar .iconbtn{box-shadow:0 2px 0 var(--line)}
 
@@ -199,29 +197,43 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .cp-slot.tl{top:12px;left:12px}.cp-slot.tr{top:12px;right:12px;align-items:flex-end}
 .cp-slot.bl,.cp-slot.br{flex-direction:column-reverse}
 .cp-slot.bl{bottom:12px;left:12px}.cp-slot.br{bottom:12px;right:12px;align-items:flex-end}
-.cp-held{display:flex;gap:6px;padding:0 4px}
+.cp-held{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 4px;max-width:min(300px,44vw)}
 .cp-held:empty{display:none}
 .cp-slot.tr .cp-held,.cp-slot.br .cp-held{flex-direction:row-reverse}
+.cp-slot.bl .cp-held,.cp-slot.br .cp-held{flex-wrap:wrap-reverse}
 .held{position:relative;width:36px;height:36px;padding:4px;border:0;border-radius:var(--radius-md);background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.18);cursor:pointer}
 .held svg{display:block;width:100%;height:100%}
 .held:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .held i{position:absolute;right:-5px;bottom:-5px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:var(--radius-pill);background:#1c2a33;color:#fff;font:900 11px/17px var(--body);text-align:center}
 .held i:empty{display:none}
-.cp{--pc:#888;position:relative;display:flex;align-items:stretch;background:var(--surface);border:3px solid var(--pc);border-radius:var(--radius-2xl);box-shadow:0 8px 20px rgba(0,0,0,.14);overflow:hidden;width:min(250px,44vw);transition:transform .2s ease}
+/* A player card: the character on the player's color, then the name strip in that color over a white cash row, and a dark
+   box with how many properties they own. Right-hand cards are mirrored. Corners: --radius-card in theme.css. */
+.cp{--pc:#888;position:relative;display:flex;align-items:stretch;background:var(--surface);border-radius:var(--radius-card);box-shadow:0 0 0 1px rgba(0,0,0,.08),0 6px 16px rgba(0,0,0,.16);overflow:hidden;width:min(270px,44vw);transition:transform .2s ease,box-shadow .2s ease}
 .cp.tr,.cp.br{flex-direction:row-reverse}
-.cp-av{flex:none;width:68px;background:color-mix(in srgb,var(--pc) 28%,var(--surface));display:grid;place-items:end center}
+.cp-av{flex:none;width:68px;background:var(--pc);background-image:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%);display:grid;place-items:end center}
 .cp-av canvas{display:block}
 .cp-info{flex:1;min-width:0;display:flex;flex-direction:column}
 .cp.tr .cp-info,.cp.br .cp-info{text-align:right}
-.cp.bl .cp-info,.cp.br .cp-info{flex-direction:column-reverse}
-.cp-name{background:var(--pc);color:#fff;font-weight:900;font-size:14px;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cp-cash{font-family:var(--display);font-size:22px;line-height:1;white-space:nowrap;overflow:hidden;padding:8px 10px 2px;font-variant-numeric:tabular-nums}
-.cp-sub{font-size:11px;color:var(--muted);padding:0 10px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cp.bl .cp-sub,.cp.br .cp-sub{padding-top:6px}.cp.bl .cp-cash,.cp.br .cp-cash{padding:2px 10px 0}
-.cp.turn{box-shadow:0 0 0 4px color-mix(in srgb,var(--pc) 35%,transparent),0 8px 20px rgba(0,0,0,.18);transform:scale(1.04)}
-.cp.out{filter:grayscale(1);opacity:.55}.cp.out .cp-cash{text-decoration:line-through}
+.cp-name{display:flex;align-items:center;gap:6px;background:var(--pc);color:#fff;font-weight:800;font-size:15px;padding:4px 10px;min-height:28px;white-space:nowrap;overflow:hidden}
+.cp.tr .cp-name,.cp.br .cp-name{flex-direction:row-reverse}
+.cp-nm{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* You, Bot and 1st lap: tags in the row under the card, after the smiley button and before the held icons */
+.cp-tag{order:-1;flex:none;display:inline-flex;align-items:center;height:28px;padding:0 10px;font-size:11px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;color:var(--ink);background:var(--surface);border-left:4px solid var(--pc,#888);border-radius:var(--radius-card);box-shadow:0 3px 8px rgba(0,0,0,.18);white-space:nowrap}
+.cp-cash{flex:1;display:flex;flex-direction:column;justify-content:center;font-family:var(--display);font-size:20px;line-height:1;white-space:nowrap;overflow:hidden;padding:6px 10px;color:#1c2a33;background:#ffffff;font-variant-numeric:tabular-nums}
+/* right-hand cards: the text is right-aligned but still overflows to the right, so fitCash can tell when it is too long */
+.cp.tr .cp-cash,.cp.br .cp-cash{text-align:right}
+.cp-score{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#1c2a33;color:#ffffff}
+.cp-score b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1}
+.cp-score small{font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#ffa25a}
+.cp.turn{box-shadow:0 0 0 3px var(--pc),0 0 0 7px color-mix(in srgb,var(--pc) 30%,transparent),0 10px 22px rgba(0,0,0,.22);transform:scale(1.04)}
+/* bankrupt: the card fades to grey, but the character keeps its color so you can see it cry */
+.cp.out .cp-info,.cp.out .cp-score{filter:grayscale(1);opacity:.6}
+.cp.out .cp-av{background:#9aa6ae}
+.cp.out .cp-cash{color:#8a959c;letter-spacing:.04em}
 .cp .mini{margin-left:6px}
-@media (max-width:640px){.cp{width:min(170px,46vw);border-radius:var(--radius-lg)}.cp-av{width:46px}.cp-cash{font-size:16px;padding:5px 8px 1px}.cp-name{font-size:11px;padding:3px 8px}.cp-sub{display:none}.cp-slot{gap:6px}.held{width:30px;height:30px;padding:3px}}
+/* tablets: a little narrower, so the top cards stay clear of the Music, Sound and Menu buttons */
+@media (min-width:641px) and (max-width:900px){.cp{width:min(218px,29vw)}}
+@media (max-width:640px){.cp{width:min(170px,43vw)}.cp-av{width:46px}.cp-cash{font-size:14px;padding:4px 7px}.cp-name{font-size:11px;padding:2px 7px;min-height:20px;gap:4px}.cp-tag{height:24px;padding:0 7px;font-size:9px;border-left-width:3px}.cp-score{width:32px}.cp-score b{font-size:16px}.cp-score small{display:none}.cp-slot{gap:6px}.held{width:30px;height:30px;padding:3px}}
 
 /* Tile details: a small card that appears when a tile is tapped */
 @media (max-width:560px){.die{width:30px;height:30px;padding:5px;border-radius:var(--radius-sm)}.die i{width:5px;height:5px}.turnline{font-size:11px;padding:4px 9px}.bubble{font-size:11px;padding:5px 10px}.hub{gap:5px}}
@@ -363,7 +375,7 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .dr-verdict{grid-column:2;grid-row:3;font-weight:800;font-size:13px;text-align:right;justify-self:end}
 .dr-verdict.ok{color:var(--good)}.dr-verdict.warn{color:var(--gold)}.dr-verdict.bad{color:var(--bad)}.dr-verdict.muted{color:var(--muted)}
 @media (max-width:520px){.dice-row{grid-template-columns:1fr}.dr-verdict{grid-column:1;grid-row:auto;text-align:left;justify-self:start}.dr-faces{grid-row:auto}}
-.cp-act{padding:2px 10px 6px}
+.cp-act{padding:2px 10px 6px;background:#ffffff}
 .cp-act .mini{font-size:11px;padding:3px 8px}
 
 /* Countdown under a Chance pick (Free build, Force sale, Demolition) */
@@ -380,11 +392,6 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .fc-pic canvas{display:block;border-radius:var(--radius-lg);background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 22%,#fff),color-mix(in srgb,var(--pc) 40%,#fff))}
 .fc-label{font-weight:800;font-size:14px;letter-spacing:.08em;opacity:.92}
 .fc-name{font-family:var(--display);font-size:clamp(26px,6vw,36px);line-height:1.05;margin-top:4px;text-shadow:0 3px 0 rgba(0,0,0,.2);overflow-wrap:anywhere}
-.partycard .fc-card{width:min(350px,86vw);padding:18px 18px 20px}
-.partycard .fc-pic{margin-bottom:12px;max-width:100%}
-.partycard .fc-pic canvas{max-width:100%}
-.partycard .fc-name{font-size:clamp(22px,5.4vw,30px);text-wrap:balance}
-.pc-text{margin:8px 0 0;font-weight:700;font-size:14px;line-height:1.35;text-wrap:balance;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .fc-fx{position:absolute;inset:0;pointer-events:none}
 .fc-star{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;fill:var(--c);stroke:#fff;stroke-width:2.5;stroke-linejoin:round;transform:scale(0);filter:drop-shadow(0 3px 0 rgba(0,0,0,.15))}
 .fc-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2.5px #fff;transform:scale(0)}
@@ -428,7 +435,8 @@ body{margin:0;background:var(--stage);color:var(--ink);font-family:var(--body);f
 .cp-av.throwable:hover::after,.cp-av.throwable:focus-visible::after{opacity:1}
 .fxlayer{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
 /* Quick reactions: the smiley button (next to the held icons), its picker, and the speech bubbles */
-.react-btn{order:-1;transition:opacity .2s}
+.react-btn{order:-2;width:48px;height:48px;padding:5px;transition:opacity .2s}
+@media (max-width:640px){.react-btn{width:40px;height:40px;padding:4px}}
 .react-btn.resting{opacity:.4;cursor:default}
 .react-pop{--pc:#888;position:fixed;z-index:24;width:min(296px,calc(100vw - 20px));padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--surface);border:3px solid var(--pc);border-radius:var(--radius-2xl);box-shadow:0 12px 30px rgba(0,0,0,.28);animation:rise .16s ease}
 .react-pop button{border:0;background:var(--sky);color:var(--ink);border-radius:var(--radius-md);cursor:pointer}

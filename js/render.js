@@ -151,11 +151,11 @@ function flag(X, Y, col, hgt){ const c = V.ctx, a = P(X, Y, 0), b = P(X, Y, hgt 
 function plot(X, Y, s){ rect3(X - s/2, Y - s/2, X + s/2, Y + s/2, .005, "#f6f2e7", "#d9d0bb", 1); }
 /* b: build progress 0 to 1 while it is being constructed (see popBuilding), or left out when finished.
    With two buildings on a tile, the second starts a little after the first (k = .3 of the way in). */
-function building(level, X, Y, col, along, b, look){   // look: what this city builds (cityLook in landmarks.js): its landmark and its region's House 3
-  const top = level === 5 && look && look.top, home = level === 4 && look && look.house;
+function building(level, X, Y, col, along, b, look){   // look: what this city builds (cityLook in landmarks.js): its landmark, if it has one
+  const top = level === 5 && look && look.top;
   { const [sx, sy] = P(X, Y); if (top ? drawAsset("landmarks", look.code, sx, sy, V.k*ASSET_HEIGHTS.landmarks) : drawAsset("buildings", level, sx, sy, V.k*ASSET_HEIGHTS.buildings[level])) return; }
-  if (top || home){ const draw = () => top ? landmark(X, Y, col, along, b, top) : regionHouse(X, Y, col, along, b, home);
-    return b == null && !V.breaking ? drawSprite([level, JSON.stringify(top || home), col, along].join("|"), X, Y, draw) : draw(); }
+  if (top){ const draw = () => landmark(X, Y, col, along, b, top);
+    return b == null && !V.breaking ? drawSprite([level, JSON.stringify(top), col, along].join("|"), X, Y, draw) : draw(); }
   const ax = along === "X" ? [1, 0] : [0, 1], first = b == null ? null : Math.min(1, b/.7), second = b == null ? null : Math.max(0, (b - .3)/.7);
   if (level <= 1){ plot(X, Y, .34); drop(piece(b, 0, 1), () => flag(X, Y, col)); return; }
   if (level === 2){ house(X, Y, .36, "#fffaf2", col, b); return; }
@@ -356,29 +356,8 @@ const board = (() => {
     cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     V.ctx = ctx; V.ox = W/2; V.oy = TOP + (availH - (S + 2.4)*V.k)/2 + 1.6*V.k;
     const c = P(S*HUB_AT, S*HUB_AT); const hub = document.getElementById("hub"); hub.style.left = c[0] + "px"; hub.style.top = c[1] + "px";
-    paintBackdrop(party);
-  }
-  /* The festival this game celebrates (celebrations.js), and when its decorations started to go up */
-  let party = null, partyId = null, partyAt = -1e9;
-  function setParty(s){
-    const next = s.status === "playing" || s.status === "over" ? celebrationOf(s) : null, id = next ? s.celebration : null;
-    if (id === partyId) return; party = next; partyId = id; partyAt = performance.now(); paintBackdrop(party);
-  }
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => paintBackdrop(party));
-  const partyRise = (now, late) => reduce.matches ? 1 : easeBack((now - partyAt - 500 - (late || 0))/700);
-  const hostTile = i => !!party && TILES[i].g === party.region;
-  /* Host cities: a garland between two poles, little festival things in front, and a big one while the city has no building */
-  function hostDecorations(items, now){
-    if (!party) return;
-    TILES.forEach((t, i) => { if (!hostTile(i)) return;
-      const [A, B] = festPoles(i), r = tileRect(i), ax = edgeDir(r.side) === "X" ? [1, 0] : [0, 1];
-      items.push({dep:Math.min(A[0] + A[1], B[0] + B[1]) - .05, f:onTile(i, () => drawHostArch(A, B, party, now, Math.min(1.1, partyRise(now, i*25)), i))});
-      const put = (f, off, size, late) => { const m = along(r, f), X = m[0] + ax[0]*off, Y = m[1] + ax[1]*off; items.push({dep:X + Y + .02, f:onTile(i, () => { const [x, y] = P(X, Y, .004), up = partyRise(now, late); if (up > .02) drawMotif(party.prop, V.ctx, x, y, V.k*size*up, party.colors, now + i*400); })}); };
-      put(.53, -.4, .23, 500); put(.53, .4, .23, 650);
-      if (!state.own[i] && !buildPop[i]) put(.33, 0, .62, 350); });
   }
   function setState(s, opts){
-    setParty(s);
     const first = !state || (opts && opts.reset); state = s; if (opts && opts.reset){ flights.length = 0; moneyCount = null; }
     let walkAt = performance.now();
     if (first){ lastRollId = s.rollId; diceRest(s); }
@@ -586,7 +565,6 @@ const board = (() => {
     rect3(T.X0, T.Y0, T.X1, T.Y1, 0, base);
     if (t.type === "city"){
       const o = sub(T, 0, .1); rect3(o.X0, o.Y0, o.X1, o.Y1, .002, view ? view.color : shade(GROUPS[t.g].color, .25));
-      if (hostTile(i)) drawHostTile(T, party);
       const nc = along(r, .62); const small = V.k < 30;
       const nm = small ? t.code : t.name.toUpperCase();
       ptext(nc[0], nc[1], e, nm, fitSize(nm, small ? .26 : .19), 900, shade(GROUPS[t.g].color, -.55), .84);
@@ -677,16 +655,13 @@ const board = (() => {
     if (!state){ requestAnimationFrame(draw); return; }
     runMeteors(performance.now());
     V.ctx = ctx; ctx.clearRect(0, 0, W, H);
-    if (party && !reduce.matches) drawDrift(party, W, H, now);
     const shake = quakeShake(now); if (shake){ ctx.save(); ctx.translate(shake[0], shake[1]); }   // Big earthquake: the board trembles
     /* board slab */
     poly([P(0,S,0), P(S,S,0), P(S,S,-TH), P(0,S,-TH)], "#c9b99f"); poly([P(S,S,0), P(S,0,0), P(S,0,-TH), P(S,S,-TH)], "#ae9e84");
-    if (party) drawRim(party, reduce.matches ? 0 : now);
     rect3(0, 0, S, S, 0, "#a99b82");
     rect3(D, D, S-D, S-D, .001, "#9aa3ab");
-    const g0 = D + ROAD, g1 = S - D - ROAD; rect3(g0, g0, g1, g1, .002, party ? party.grass : "#8fcf6b");
-    for (let k = 0; k < 40; k++){ const X = g0 + .2 + ((k*37) % 97)/97*(g1 - g0 - .4), Y = g0 + .2 + ((k*61) % 89)/89*(g1 - g0 - .4); const p = P(X, Y, .003); ctx.fillStyle = party ? shade(party.grass, -.1) : "#7cc05a"; ctx.beginPath(); ctx.ellipse(p[0], p[1], V.k*.08, V.k*.04, 0, 0, Math.PI*2); ctx.fill(); }
-    if (party) drawGroundArt(party, partyId);
+    const g0 = D + ROAD, g1 = S - D - ROAD; rect3(g0, g0, g1, g1, .002, "#8fcf6b");
+    for (let k = 0; k < 40; k++){ const X = g0 + .2 + ((k*37) % 97)/97*(g1 - g0 - .4), Y = g0 + .2 + ((k*61) % 89)/89*(g1 - g0 - .4); const p = P(X, Y, .003); ctx.fillStyle = "#7cc05a"; ctx.beginPath(); ctx.ellipse(p[0], p[1], V.k*.08, V.k*.04, 0, 0, Math.PI*2); ctx.fill(); }
     ctx.setLineDash([V.k*.18, V.k*.16]); ctx.strokeStyle = "#f5f5f0"; ctx.lineWidth = Math.max(1, V.k*.035);
     const m0 = D + ROAD/2, m1 = S - D - ROAD/2; ctx.beginPath(); [P(m0,m0,.003), P(m1,m0,.003), P(m1,m1,.003), P(m0,m1,.003)].forEach((p, k) => k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
     occupied = new Set(state.players.filter(p => !p.bankrupt && disp[p.id] && !disp[p.id].path).map(p => disp[p.id].pos));
@@ -699,7 +674,6 @@ const board = (() => {
       items.push({dep:pile.X + pile.Y + 1, f:() => moneyPile(pile.X, pile.Y, d.cash)}); });
     SCENERY.forEach(o => items.push({dep:o.X + o.Y, f:() => o.k === "pine" ? pine(o.X, o.Y, o.s) : o.k === "palm" ? palm(o.X, o.Y, o.s) : bush(o.X, o.Y, o.s)}));
     cornerProps(items);
-    hostDecorations(items, now);
     (state.festivals || []).forEach(i => { const p = festPoles(i); items.push({dep:Math.min(p[0][0] + p[0][1], p[1][0] + p[1][1]) - .05, f:onTile(i, () => drawFestival(i, now))}); });
     if (state.expo != null && state.own[state.expo] && !(state.festivals || []).includes(state.expo)){ const i = state.expo, p = festPoles(i);   // the Grand Expo city flies its own flags
       items.push({dep:Math.min(p[0][0] + p[0][1], p[1][0] + p[1][1]) - .05, f:onTile(i, () => drawFestival(i, now, EXPO_BANNER))}); }
